@@ -13,7 +13,9 @@ export async function onRequestGet({env}) {
 export async function onRequestPost({request,env}){
  if(!env.DB||!env.WEB_PUSH_PUBLIC_KEY)return reply({ok:false,error:'push_not_configured'},503);
  if(Number(request.headers.get('content-length'))>8192)return reply({ok:false},413);
- let data;try{data=await request.json()}catch{return reply({ok:false},400)}
+ let raw;try{raw=await request.text()}catch{return reply({ok:false},400)}
+ if(raw.length>8192)return reply({ok:false},413);
+ let data;try{data=JSON.parse(raw)}catch{return reply({ok:false},400)}
  const subscription=data?.subscription,endpoint=subscription?.endpoint;
  const lat=Number(data?.latitude),lng=Number(data?.longitude);
  if(typeof endpoint!=='string'||!validEndpoint(endpoint)||!Number.isFinite(lat)||!Number.isFinite(lng)||lat<35.5||lat>42.5||lng<25.5||lng>45||typeof subscription?.keys?.p256dh!=='string'||typeof subscription?.keys?.auth!=='string'||!/^[A-Za-z0-9_-]{40,200}$/.test(subscription.keys.p256dh)||!/^[A-Za-z0-9_-]{15,80}$/.test(subscription.keys.auth))return reply({ok:false,error:'invalid_subscription'},400);

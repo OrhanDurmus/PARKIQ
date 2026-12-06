@@ -10,8 +10,14 @@ const tokenHash=async token=>Array.from(new Uint8Array(await crypto.subtle.diges
 export async function onRequestGet({request,env}){
  const kv=store(env);if(!kv?.list||!kv?.get)return json({ok:false,error:'not_configured'},503);
  try{
-  const keys=await kv.list({prefix:keyPrefix,limit:200});
-  const items=(await Promise.all(keys.keys.map(x=>kv.get(x.name,'json')))).filter(x=>x&&x.expiresAt>Date.now()&&validCoord(x.lat,x.lng)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,150);
+  const names=[];let cursor;
+  for(let page=0;page<5;page++){
+   const listed=await kv.list({prefix:keyPrefix,limit:1000,...(cursor?{cursor}:{})});
+   for(const entry of listed.keys||[])names.push(entry.name);
+   if(listed.list_complete||!listed.cursor||names.length>=5000)break;
+   cursor=listed.cursor;
+  }
+  const items=(await Promise.all(names.map(name=>kv.get(name,'json')))).filter(x=>x&&x.expiresAt>Date.now()&&validCoord(x.lat,x.lng)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,150);
   const user=request.headers.get('Authorization')?await authenticatedUser(request,env):null;
   return json({ok:true,points:items.map(({ownerTokenHash,ownerId,...point})=>({...point,...(user&&ownerId===user.id?{isMine:true}:{})}))});
  }catch(e){return json({ok:false,error:'storage_unavailable'},503)}

@@ -35,7 +35,7 @@ async function deliver(env,job){
    return;
   }
   const result=await sendNearbyParkingPush(env,row,{reportId:job.reportId,distanceMeters:job.distanceMeters});
-  if(result.expired){await deleteExpiredPushSubscription(env.DB,job.endpointHash);return}
+  if(result.expired){await deleteExpiredPushSubscription(env.DB,job.endpointHash);await releaseNearbyPushDelivery(env.DB,job.reportId,job.endpointHash);return}
   if(!result.ok)throw Error('push_provider_'+result.status);
  }catch(error){
   await releaseNearbyPushDelivery(env.DB,job.reportId,job.endpointHash);
