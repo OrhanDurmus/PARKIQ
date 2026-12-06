@@ -1,16 +1,38 @@
+// Per-IP fixed-window rate limit backed by the Cache API. Fails open so a
+// cache outage never blocks navigation voice; Azure Speech costs money per
+// call, so unauthenticated abuse must be damped here.
+const RATE_LIMIT=30,RATE_WINDOW_MS=60000;
+const rateLimited=async request=>{
+ try{
+  if(typeof caches==='undefined'||!caches.default)return false;
+  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+  const slot=Math.floor(Date.now()/RATE_WINDOW_MS);
+  const key=new Request('https://rotapark.internal/__ratelimit/tts/'+encodeURIComponent(ip)+'/'+slot);
+  const cache=caches.default,hit=await cache.match(key);
+  const count=(hit?Number(await hit.text()):0)||0,next=count+1;
+  await cache.put(key,new Response(String(next),{headers:{'Cache-Control':'public, max-age=120'}}));
+  return next>RATE_LIMIT;
+ }catch{return false}
+};
+
 export async function onRequestPost({request,env}) {
   try {
     if(!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) {
       return Response.json({error:'Cloudflare ortam değişkenleri eksik: '+[!env.AZURE_SPEECH_KEY?'AZURE_SPEECH_KEY':null,!env.AZURE_SPEECH_REGION?'AZURE_SPEECH_REGION':null].filter(Boolean).join(', ')},{status:503});
     }
+    if(Number(request.headers.get('content-length'))>8192)return Response.json({error:'İstek çok büyük'},{status:413});
+    if(await rateLimited(request))return Response.json({error:'Çok fazla ses isteği. Lütfen biraz bekleyin.'},{status:429,headers:{'Retry-After':'60'}});
+    let raw;
+    try{raw=await request.text()}catch{return Response.json({error:'Geçersiz istek gövdesi'},{status:400})}
+    if(raw.length>8192)return Response.json({error:'İstek çok büyük'},{status:413});
     let body;
-    try {body=await request.json()} catch {return Response.json({error:'Geçersiz istek gövdesi'},{status:400})}
+    try {body=JSON.parse(raw)} catch {return Response.json({error:'Geçersiz istek gövdesi'},{status:400})}
     const phrase=String(body.text||'').slice(0,200);
     if(!phrase||/[<>]/.test(phrase))return Response.json({error:'Geçersiz metin'},{status:400});
     const region=String(env.AZURE_SPEECH_REGION).trim().toLowerCase();
     if(!/^[a-z0-9-]{2,30}$/.test(region))return Response.json({error:'Azure bölge kodu geçersiz. Örnek: northeurope'},{status:503});
     const voice=body.voice==='Ahmet'?'tr-TR-AhmetNeural':'tr-TR-EmelNeural';
-    const rate=body.style==='calm'?'-3%':body.style==='clear'?'0%':'0%';
+    const rate=body.style==='calm'?'-3%':'0%';
     const escaped=phrase.replace(/&/g,'&amp;').replace(/([,;])\s*/g,'$1<break time="420ms"/>').replace(/([.!?])\s*/g,'$1<break time="650ms"/>');
     const xml='<speak version="1.0" xml:lang="tr-TR" xmlns="http://www.w3.org/2001/10/synthesis"><voice name="'+voice+'"><prosody rate="'+rate+'">'+escaped+'</prosody></voice></speak>';
     const response=await fetch('https://'+region+'.tts.speech.microsoft.com/cognitiveservices/v1',{method:'POST',headers:{'Ocp-Apim-Subscription-Key':String(env.AZURE_SPEECH_KEY).trim(),'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-16khz-32kbitrate-mono-mp3','User-Agent':'PARKIQ/1.0'},body:xml});
