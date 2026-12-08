@@ -563,3 +563,28 @@ This section records verified inventory and tree comparisons. A first consolidat
 - Verified the PARKIQ staging tree contains ten `160000` gitlink entries plus `.gitmodules`; the root application remains separate from the auxiliary project roots.
 - The Android recovery bundle and FCM APK remain in their source repositories rather than being copied as large binary files into the app repository.
 - This is a consolidated Git workspace, not a destructive flattening of independent deployable projects. File-level promotion from backup-only source remains a separately traceable next integration task.
+
+
+## Controlled evidence recovery — 2026-12-08
+
+Historical project evidence has been copied byte-for-byte into the canonical staging branch, without importing executable application code:
+
+- `docs/archive/master-backup/`: `README.md`, `ROTAPARK_REMAINING_TASKS.md`, `ROTAPARK_RELEASE_READINESS.md`, `ROTAPARK_SECURITY_REPORT.md`, `ROTAPARK_DEVICE_ACCEPTANCE.md`, `ROTAPARK_TEST_RESULTS.md`, `ROTAPARK_MASTER_CHECKLIST.md`, `ROTAPARK_FINDINGS_REGISTER.md`, `ROTAPARK_PERFORMANCE_REPORT.md`, `ROTAPARK_MASTER_AUDIT.md`, and `ROTAPARK_AUDIT_COVERAGE.md`.
+- `docs/archive/shield-backup/`: `README.md`, `staging-shield-audit.md`, and `staging-shield-runbook.md`.
+
+The archive READMEs explicitly state that the reports are historical evidence, not current release approval, live environment verification, or permission to run migrations. Original files remain in their source backup repositories and the pinned submodules.
+
+### SHIELD source review — not integrated
+
+The unique SHIELD code was inspected, but not copied into the live app tree. Initial observations requiring deeper review:
+- The admin authorization helper calls `checkStaffPermission` directly when a permission argument is supplied, so the AAL2 requirement is not universal across that helper's call sites. Each caller must be classified before relying on a blanket AAL2 claim.
+- `sessionHasAal2` decodes the JWT payload locally only after `/auth/v1/user` verifies the bearer token. The token's `sub` and `aal` claims still need explicit regression coverage for malformed/padded/base64url variants and session freshness.
+- The SHIELD mode API delegates mode authorization to Supabase RPCs; the SQL function, grants, RLS, AAL2 enforcement and current staging schema must be reviewed together. The D1 quota path alone does not prove the admin mode-change path is safe.
+- The SHIELD quota code uses `CF-Connecting-IP` only behind an exact configured staging hostname and a staging-only environment flag. Verify that the staging hostname binding and secret are isolated before any deployment.
+- The security test file imports many current handlers and mocks global fetch. It must be run against the exact candidate integration commit; passing on the backup branch is not proof for the current app.
+
+No SHIELD executable code or SQL migration was imported. No database migration was executed.
+
+### Evidence-only archive status
+
+The archive copy preserves the source blob hashes for all copied reports, confirming byte-for-byte identity with the source repository at the pinned backup commit. These documents are not yet revalidated against the current staging head. The next code-integration candidates must be reviewed as small independent changes, starting with non-production tooling and tests, then server handlers, and finally any SQL migration only after isolated schema verification.
