@@ -554,3 +554,12 @@ Comparison baseline: `PARKIQ:staging/rotapark-unified`, commit `f4587b621d500b7a
 ### Current status
 
 This section records verified inventory and tree comparisons. A first consolidation layer is now present on `staging/rotapark-unified`: `.gitmodules` and ten pinned submodule entries under `repositories/` point to the exact source commits listed above. This provides one canonical PARKIQ entry point while preserving each source repository and its history. The submodule contents remain in their original repositories; they have not been flattened/copied into the PARKIQ working tree. Cloning the complete workspace requires `git clone --recurse-submodules` and access to the private source repositories. No Production/main change, deploy, migration, secret change, source-repository mutation, or branch deletion was performed. Next: verify submodule gitlink entries, then file-level reconcile the 88 MASTER-backup-only files, 43 changed MASTER files, and 20 SHIELD-only files before selectively importing active source into the integration tree.
+
+
+### Workspace verification
+
+- Added `repositories/README.md` with clone instructions, the repository map, and deployment/security boundaries.
+- Verified all ten pinned submodule commit SHAs are reachable in their respective source repositories.
+- Verified the PARKIQ staging tree contains ten `160000` gitlink entries plus `.gitmodules`; the root application remains separate from the auxiliary project roots.
+- The Android recovery bundle and FCM APK remain in their source repositories rather than being copied as large binary files into the app repository.
+- This is a consolidated Git workspace, not a destructive flattening of independent deployable projects. File-level promotion from backup-only source remains a separately traceable next integration task.
