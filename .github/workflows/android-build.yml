@@ -1,6 +1,17 @@
 name: Android APK (test)
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/prepare-mobile.cjs'
+      - 'index.html'
+      - 'src/**'
+      - 'navigation-voice.js'
+      - 'tests/app-smoke.test.mjs'
+      - '.github/workflows/android-build.yml'
   push:
     paths:
       - 'capacitor.config.json'
