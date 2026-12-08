@@ -1,0 +1,24 @@
+name: Staging navigation regression
+on:
+  push:
+    branches:
+      - staging/rotapark-unified
+  pull_request:
+    branches:
+      - staging/rotapark-unified
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navigation-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check inline and external JavaScript
+        run: node scripts/check-js-syntax.cjs
+      - name: Run navigation route and application smoke tests
+        run: node --test tests/navigation-route-direction.test.mjs tests/app-smoke.test.mjs
