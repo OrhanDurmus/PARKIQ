@@ -1,0 +1,49 @@
+[submodule "repositories/ROTAPARK-MASTER-BACKUP"]
+	path = repositories/ROTAPARK-MASTER-BACKUP
+	url = https://github.com/OrhanDurmus/ROTAPARK-MASTER-BACKUP.git
+	branch = backup/rotapark-master
+
+[submodule "repositories/ROTAPARK-SHIELD-BACKUP"]
+	path = repositories/ROTAPARK-SHIELD-BACKUP
+	url = https://github.com/OrhanDurmus/ROTAPARK-SHIELD-BACKUP.git
+	branch = backup/rotapark-shield
+
+[submodule "repositories/ROTAPARK-ANDROID-RECOVERY-BACKUP"]
+	path = repositories/ROTAPARK-ANDROID-RECOVERY-BACKUP
+	url = https://github.com/OrhanDurmus/ROTAPARK-ANDROID-RECOVERY-BACKUP.git
+	branch = backup-126a9ce
+
+[submodule "repositories/rotapark-fcm-test-source"]
+	path = repositories/rotapark-fcm-test-source
+	url = https://github.com/OrhanDurmus/rotapark-fcm-test-source.git
+	branch = main
+
+[submodule "repositories/rotapark-fcm-test-apk"]
+	path = repositories/rotapark-fcm-test-apk
+	url = https://github.com/OrhanDurmus/rotapark-fcm-test-apk.git
+	branch = fcm-test-apk-v1
+
+[submodule "repositories/rotapark-social"]
+	path = repositories/rotapark-social
+	url = https://github.com/OrhanDurmus/rotapark-social.git
+	branch = main
+
+[submodule "repositories/rotapark-tanitim"]
+	path = repositories/rotapark-tanitim
+	url = https://github.com/OrhanDurmus/rotapark-tanitim.git
+	branch = main
+
+[submodule "repositories/ROTAPARK-AUTO-QA"]
+	path = repositories/ROTAPARK-AUTO-QA
+	url = https://github.com/OrhanDurmus/ROTAPARK-AUTO-QA.git
+	branch = main
+
+[submodule "repositories/ROTAPARK-JARVIS"]
+	path = repositories/ROTAPARK-JARVIS
+	url = https://github.com/OrhanDurmus/ROTAPARK-JARVIS.git
+	branch = main
+
+[submodule "repositories/ROTAPARK-ISPARK-API-LAB"]
+	path = repositories/ROTAPARK-ISPARK-API-LAB
+	url = https://github.com/OrhanDurmus/ROTAPARK-ISPARK-API-LAB.git
+	branch = main
