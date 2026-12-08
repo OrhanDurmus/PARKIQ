@@ -600,3 +600,18 @@ The archive copy preserves the source blob hashes for all copied reports, confir
 
 
 The historical Mapbox investigation report was also preserved at `docs/archive/master-backup/ROTAPARK_MAPBOX_REPORT.md` (byte-identical to the source backup blob). It documents prior SDK/render experiments and must be treated as historical evidence; it is not proof of current native navigation readiness. The original Mapbox prototype branches and probe code remain separate for controlled review.
+
+
+## Navigation route-direction guard — 2026-12-08
+
+A narrowly scoped navigation safety change was adapted from the historical `fix/staging-route-direction-20261122` branch onto the current integration head rather than merging that stale branch wholesale:
+
+- `index.html`: added `assertForwardRoute` to validate route geometry endpoints against the requested origin and destination; malformed or clearly reversed routes are rejected. Both the driving-route response and pedestrian-route geometry pass through the guard.
+- `tests/navigation-route-direction.test.mjs`: added regression coverage for forward geometry, reversed geometry, malformed geometry, and both route modes.
+- `.github/workflows/staging-navigation-regression.yml`: added a staging-only workflow to run the JS syntax checker and navigation/application smoke tests on pushes and pull requests targeting `staging/rotapark-unified`.
+
+Commits: `6b7be9edb1c85058f2d2e9d89183dd389bb48f2f` (guard), `7a70d8fa2945fe29ad8b71d0456a055e6c0a74c5` (tests), `247e42d140a69f0661ceb86461f54baa39342bae` (staging CI workflow).
+
+Verification limitation: GitHub reported no workflow runs or combined status checks for the new push commit at the time of inspection. Therefore the tests are committed but **not yet confirmed executed or passing**. The existing JavaScript syntax workflow only triggers on pushes to `main` or pull requests; the new workflow is intended to close that staging-push gap. Recheck Actions after GitHub accepts/runs the workflow.
+
+The broader GPS snapping, heading continuity, session freshness, and reroute fixes remain under review; no stale navigation branch was merged wholesale. `main` was compared against protected baseline `768d905d8bdd6f1fb482ae17752c0956dd3b1f0d` and remains identical. No Production deployment, migration, secret change, or live data test was performed.
