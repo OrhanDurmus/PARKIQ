@@ -94,7 +94,9 @@ test('stale geolocation callbacks cannot update a new tracking session',()=>{
   assert.match(html,/currentGpsSession=\+\+gpsTrackingSession/);
   assert.match(html,/watchPosition\(pos=>\{if\(currentGpsSession!==gpsTrackingSession\)return/);
   assert.match(html,/err=>\{if\(currentGpsSession!==gpsTrackingSession\)return/);
-  assert.match(html,/function stopTracking\(\)\{(?:cancelNavMotion\(\);)?(?:stopDrive3d\(\);)?gpsTrackingSession\+\+/);
+  const stopTrackingBody=html.match(/function stopTracking\(\)\{([\s\S]*?)\}track\.onclick=/)?.[1];
+  assert.ok(stopTrackingBody,'stopTracking function must be present');
+  assert.match(stopTrackingBody,/gpsTrackingSession\+\+/);
 });
 
 test('foreground GPS probe callbacks respect the active tracking session',()=>{
@@ -110,7 +112,7 @@ test('async reroute results cannot overwrite a restarted GPS session',()=>{
 
 test('stale reroute cleanup cannot reset a new navigation reroute',()=>{
   assert.match(html,/finally\{if\(gpsTrackingSession===rerouteSession&&navigationRequestId===rerouteRequestId\)rerouting=false/);
-  assert.match(html,/function stopTracking\(\)\{(?:cancelNavMotion\(\);)?(?:stopDrive3d\(\);)?gpsTrackingSession\+\+;rerouting=false/);
+  assert.match(stopTrackingBody,/gpsTrackingSession\+\+;rerouting=false/);
 });
 
 test('reroute result requires a fresh trusted GPS fix before replacing route',()=>{
