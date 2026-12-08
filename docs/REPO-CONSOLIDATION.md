@@ -588,3 +588,12 @@ No SHIELD executable code or SQL migration was imported. No database migration w
 ### Evidence-only archive status
 
 The archive copy preserves the source blob hashes for all copied reports, confirming byte-for-byte identity with the source repository at the pinned backup commit. These documents are not yet revalidated against the current staging head. The next code-integration candidates must be reviewed as small independent changes, starting with non-production tooling and tests, then server handlers, and finally any SQL migration only after isolated schema verification.
+
+
+### Latest checkpoint
+
+- Current consolidation branch head after evidence recovery: `f9c21468073c138e452aabbaa92e035a37381a31`.
+- `main` remains at `768d905d8bdd6f1fb482ae17752c0956dd3b1f0d`; no update was made to it.
+- PR #388 remains open and draft, targeting `staging/rotapark-unified`; it has not been merged by this consolidation work.
+- Fifteen MASTER-backup Markdown reports/plans and two SHIELD documentation files are now preserved in clearly marked archive folders. The source repositories and pinned submodules remain intact.
+- No executable application source, workflow, SQL migration, or runtime configuration from either backup has been merged into the app root during this evidence-recovery batch.
