@@ -510,3 +510,47 @@ Production branch: `main` (must remain protected and unchanged during consolidat
 - Compare candidate branches against the current main and the consolidation branch.
 - Classify every PR/branch as: integrate, already present, duplicate/superseded, preserve as backup, or reject.
 - Integrate only independently reviewed, conflict-free, testable changes into `staging/rotapark-unified`.
+
+
+## Cross-repository inventory — 2026-12-08
+
+The authenticated GitHub repository listing returned the following ROTAPARK-related repositories. The unrelated `SkorX`, `MYSTIVOX-AUTOMATION`, and `CADIR-OUTLET` repositories are deliberately excluded.
+
+| Repository | Default branch | Branches observed | Repository size (GitHub KB) | Initial classification |
+|---|---|---:|---:|---|
+| `PARKIQ` | `main` | 394 (full inventory recorded above) | 4,727 | Canonical application and integration target |
+| `ROTAPARK-MASTER-BACKUP` | `backup/rotapark-master` | 5 | 8,685 | Historical full-source backup; review-only source |
+| `ROTAPARK-SHIELD-BACKUP` | `backup/rotapark-shield` | 9 | 3,388 | Security feature backup; review-only source |
+| `ROTAPARK-ANDROID-RECOVERY-BACKUP` | `backup` | 2 | 4,721 | Recovery archive/bundle and checksums |
+| `rotapark-fcm-test-source` | `main` | 9 | 100,436 | FCM test source and test tooling |
+| `rotapark-fcm-test-apk` | `fcm-test-apk-v1` | 7 | 208,221 | Binary APK artifact repository; do not unpack into app root |
+| `rotapark-social` | `main` | 1 | 104 | Separate social site |
+| `rotapark-tanitim` | `main` | 3 | 346,435 | Separate promotional site; unusually large repository, inspect payload before copying |
+| `ROTAPARK-AUTO-QA` | `main` | 2 | 1,042 | QA tooling |
+| `ROTAPARK-JARVIS` | `main` | 2 | 321 | Automation/helper tooling |
+| `ROTAPARK-ISPARK-API-LAB` | `main` | 1 | 2 | Small API research/lab repository |
+
+### Verified tree comparisons
+
+Comparison baseline: `PARKIQ:staging/rotapark-unified`, commit `f4587b621d500b7a264389fd7992f59f88f3fd34`, tree `77680701455210491b540123ca5378095bada687`.
+
+- `PARKIQ:main` is effectively the same application tree as the consolidation branch: the only tree differences are the consolidation inventory documents present on the staging branch. The application files are otherwise identical in the inspected tree.
+- `ROTAPARK-MASTER-BACKUP` tree `8b577f4598bab72b59a0e88cd6abcbbae1b706df`: 267 file blobs; compared with staging, 179 paths are shared, 136 shared files have identical blob hashes, 43 shared files differ, 88 files exist only in this backup, and 4 staging files are absent from the backup. This is not safe to merge wholesale. It contains additional audit/release evidence, Android/Mapbox experiments, server/API files, migrations, tests, and changed application code.
+- `ROTAPARK-SHIELD-BACKUP` tree `665ebaadc86510c293dc0016613297b30b1f166d`: 198 file blobs; 178 shared paths, 137 identical shared files, 41 changed shared files, 20 backup-only files, and 5 staging files absent from the backup. The 20 unique files include Shield APIs, admin authorization/session helpers, UI, tests, and SQL migrations. Review these as a security feature set; never apply its migrations to Production.
+- `ROTAPARK-ANDROID-RECOVERY-BACKUP:backup-126a9ce` contains four recovery artifacts: `BACKUP-README.md`, `ROTAPARK-126a9ce-source.zip`, `ROTAPARK-126a9ce.bundle`, and `SHA256SUMS`. Its `backup` default branch contains only the README. Preserve the artifact branch unchanged and verify checksums before any extraction.
+- `rotapark-fcm-test-source` contains 51 file blobs under `config/fcm-test` and `tools/fcm-android-test`. Its recorded commit says it is an isolated FCM test source backup, not the PARKIQ application history.
+- `rotapark-fcm-test-apk` contains a single APK binary. Keep it as a test artifact, not application source.
+- `rotapark-social`, `rotapark-tanitim`, `ROTAPARK-JARVIS`, `ROTAPARK-AUTO-QA`, and `ROTAPARK-ISPARK-API-LAB` are separate deployable sites or auxiliary tools, not interchangeable application roots. Their deployment assumptions and payloads must be checked before choosing a monorepo folder layout.
+
+### Consolidation disposition
+
+1. Keep `PARKIQ` as the only canonical repository and `staging/rotapark-unified` as the only integration branch.
+2. Preserve every source repository and source branch unchanged while reviewing/copying. No repository deletion, branch deletion, force push, or backup overwrite is authorized by this inventory.
+3. Do not copy whole backup repositories over the current application. Reconcile each differing file against current staging and current `main`; retain useful unique documentation/tests/tools in clearly named subfolders when appropriate.
+4. Review Shield as its own security change set; review FCM source and APK as a separate isolated test package; keep recovery archives as immutable recovery evidence.
+5. Before placing social/promo/JARVIS/QA/API-lab projects under a monorepo, inspect their largest files, deployment roots, workflows, secrets references, and environment assumptions.
+6. All integrations go to `staging/rotapark-unified` in small, traceable commits with CI. `main`, Production resources, and live databases remain untouched until separately approved.
+
+### Current status
+
+This section records verified inventory and tree comparisons only. No external repository content has yet been copied into PARKIQ. The next work item is a file-level reconciliation of the 88 MASTER-backup-only files, 43 changed MASTER files, and 20 SHIELD-only files, followed by controlled integration of approved source/tool folders and PR changes.
