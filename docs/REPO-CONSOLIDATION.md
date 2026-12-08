@@ -597,3 +597,6 @@ The archive copy preserves the source blob hashes for all copied reports, confir
 - PR #388 remains open and draft, targeting `staging/rotapark-unified`; it has not been merged by this consolidation work.
 - Fifteen MASTER-backup Markdown reports/plans and two SHIELD documentation files are now preserved in clearly marked archive folders. The source repositories and pinned submodules remain intact.
 - No executable application source, workflow, SQL migration, or runtime configuration from either backup has been merged into the app root during this evidence-recovery batch.
+
+
+The historical Mapbox investigation report was also preserved at `docs/archive/master-backup/ROTAPARK_MAPBOX_REPORT.md` (byte-identical to the source backup blob). It documents prior SDK/render experiments and must be treated as historical evidence; it is not proof of current native navigation readiness. The original Mapbox prototype branches and probe code remain separate for controlled review.
