@@ -7,35 +7,19 @@ Istanbul parking discovery and navigation application. The application entry poi
 - Canonical Git repository: `OrhanDurmus/PARKIQ`
 - Integration branch: `staging/rotapark-unified`
 - Production branch: `main` — keep unchanged during staging consolidation.
-- The `repositories/` directory contains pinned Git submodules for the related ROTAPARK source, backup, QA, FCM, and auxiliary repositories.
+- Related backups, QA tools, and auxiliary projects remain in their own GitHub repositories. They are documented in [repositories/README.md](repositories/README.md), not checked out as Git submodules.
 - `docs/REPO-CONSOLIDATION.md` is the repository inventory and consolidation policy.
 - `docs/REPO-FILE-RECONCILIATION-2026-12-08.md` records exact MASTER/SHIELD file-level differences.
 - `docs/PR-CONSOLIDATION-TRIAGE-2026-12-08.md` records open-PR dependencies and review disposition.
 
-### Clone the complete workspace
+## Clone the application
 
 ```bash
-git clone --branch staging/rotapark-unified --recurse-submodules https://github.com/OrhanDurmus/PARKIQ.git
+git clone --branch staging/rotapark-unified https://github.com/OrhanDurmus/PARKIQ.git
 cd PARKIQ
-git submodule status
 ```
 
-The backup and auxiliary repositories remain independent Git histories. Do not copy an entire backup over the application root; review and selectively integrate code into the staging branch.
-
-## Repository roles
-
-| Path | Role |
-|---|---|
-| `repositories/ROTAPARK-MASTER-BACKUP` | Historical full-source backup |
-| `repositories/ROTAPARK-SHIELD-BACKUP` | Security hardening source and evidence |
-| `repositories/ROTAPARK-ANDROID-RECOVERY-BACKUP` | Android recovery bundle and checksums |
-| `repositories/rotapark-fcm-test-source` | FCM test source |
-| `repositories/rotapark-fcm-test-apk` | FCM test APK artifacts |
-| `repositories/ROTAPARK-AUTO-QA` | Automated QA tooling |
-| `repositories/ROTAPARK-JARVIS` | Automation/helper project |
-| `repositories/ROTAPARK-ISPARK-API-LAB` | İSPARK API research lab |
-| `repositories/rotapark-social` | Separate social site |
-| `repositories/rotapark-tanitim` | Separate promotional site |
+The application repository intentionally does not fetch private backup or auxiliary repositories during clone/build. Open those repositories separately from the links in `repositories/README.md` when their contents are needed. Their histories and pinned reference commits remain independent; do not copy entire backups over the application.
 
 ## Deployment
 
