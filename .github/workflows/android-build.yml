@@ -1,6 +1,17 @@
 name: Android APK (test)
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/prepare-mobile.cjs'
+      - 'index.html'
+      - 'src/**'
+      - 'navigation-voice.js'
+      - 'tests/app-smoke.test.mjs'
+      - '.github/workflows/android-build.yml'
   push:
     paths:
       - 'capacitor.config.json'
@@ -24,6 +35,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Prepare web and Android
@@ -31,11 +44,49 @@ jobs:
           npm run mobile:prepare
           npx cap add android
           npx cap sync android
+      - name: Add and verify foreground location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path=Path('android/app/src/main/AndroidManifest.xml')
+          content=path.read_text()
+          permissions=('android.permission.ACCESS_COARSE_LOCATION','android.permission.ACCESS_FINE_LOCATION')
+          missing=[permission for permission in permissions if permission not in content]
+          if missing:
+              match=re.search(r'<manifest[^>]*>',content)
+              if not match:
+                  raise SystemExit('Android manifest root not found')
+              tags=''.join(chr(10)+'    <uses-permission android:name="'+permission+'" />' for permission in missing)
+              content=content[:match.end()]+tags+content[match.end():]
+              path.write_text(content)
+          verified=path.read_text()
+          for permission in permissions:
+              if permission not in verified:
+                  raise SystemExit('Missing Android permission: '+permission)
+          print('Android foreground location permissions configured')
+          PY
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Inspect APK for server-only and database assets
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk='android/app/build/outputs/apk/debug/app-debug.apk'
+          with zipfile.ZipFile(apk) as archive:
+              names=archive.namelist()
+          forbidden_parts=('/functions/','/workers/','/migrations/','/supabase/')
+          forbidden_names={'assets/public/package.json','assets/public/package-lock.json','assets/public/capacitor.config.json','assets/public/wrangler.toml'}
+          bad=[name for name in names if any(part in '/'+name for part in forbidden_parts) or name in forbidden_names]
+          if bad:
+              raise SystemExit('Forbidden APK assets: '+', '.join(bad[:30]))
+          if 'assets/public/index.html' not in names:
+              raise SystemExit('Missing assets/public/index.html in APK')
+          print(f'APK assets validated ({len(names)} ZIP entries)')
+          PY
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
