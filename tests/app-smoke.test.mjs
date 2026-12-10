@@ -18,6 +18,46 @@ test('main HTML has parseable inline JavaScript',()=>{
     }
   });
 });
+
+test('3D navigation camera keeps the vehicle inside the HUD-safe vertical anchor',()=>{
+ const source=html.match(/const updateDriveCamera=\([\s\S]*?\};(?=const startDrive3d)/)?.[0];
+ assert.ok(source,'Missing 3D camera update function');
+ const canvas={top:100,left:0,width:390,height:600};
+ const topHud={height:56,bottom:180};
+ const bottomHud={height:90,top:650};
+ const calls=[];
+ const wrap={classList:{contains:name=>name==='drive-3d'}};
+ const vehicle={getElement:()=>({querySelector:()=>({style:{}})})};
+ const context={
+  drive3dReady:true,followGps:true,drivePose:{lng:29,lat:41,bearing:73},lastGps:null,lastHeading:null,
+  drivingCamera:{zoom:18.05,pitch:45,vehicleY:.68},
+  drive3d:{getContainer:()=>({getBoundingClientRect:()=>canvas}),jumpTo:options=>calls.push(options),easeTo:options=>calls.push(options)},
+  drive3dVehicle:vehicle,
+  $:id=>id==='mapWrap'?wrap:{shadowRoot:{querySelector:selector=>selector==='.turn'?topHud:bottomHud}}
+ };
+ const update=runInNewContext(source+';updateDriveCamera',context);
+ update();
+ assert.equal(calls.length,1);
+ const options=calls[0];
+ const expectedY=600*.68;
+ assert.equal(options.center[0],29);
+ assert.equal(options.center[1],41);
+ assert.equal(options.bearing,73);
+ assert.equal(options.padding.top,Math.round(2*expectedY-600));
+ assert.equal((600+options.padding.top)/2,expectedY,
+  'MapLibre padded viewport must place the vehicle at the configured 68% anchor');
+ // HUD constraints override the nominal anchor when the bottom panel overlaps it.
+ bottomHud.top=430;
+ update();
+ const safeMax=bottomHud.top-canvas.top-24;
+ assert.equal(calls[1].padding.top,Math.round(2*safeMax-600));
+ assert.equal((600+calls[1].padding.top)/2,safeMax);
+ // A zero-sized viewport must not issue a camera jump.
+ canvas.height=0;
+ update();
+ assert.equal(calls.length,2);
+});
+
 test('critical navigation and parking controls are present',()=>{
   for(const id of ['map','parkingNameSearch','nearestFive','parkingList','navOverlay','navStop','navRecenter','navGpsQuality','navDiagnosticPanel','navDiagnosticText','navDiagnosticCopy','navDiagnosticClose','navDiagnostics','navCompact','navRemaining','navEta','mapSearchHere','mapLocateMe','mapFitParking']){
     assert.match(html,new RegExp('id=["\\x27]'+id+'["\\x27]'),'Missing #'+id);
