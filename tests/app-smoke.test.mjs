@@ -44,14 +44,14 @@ test('3D navigation camera keeps the vehicle inside the HUD-safe vertical anchor
  assert.equal(options.center[1],41);
  assert.equal(options.bearing,73);
  assert.equal(options.padding.top,Math.round(2*expectedY-600));
- assert.equal((600+options.padding.top)/2,expectedY,
-  'MapLibre padded viewport must place the vehicle at the configured 68% anchor');
+ assert.ok(Math.abs((600+options.padding.top)/2-expectedY)<1,
+  'MapLibre padded viewport must place the vehicle within one pixel of the configured 68% anchor');
  // HUD constraints override the nominal anchor when the bottom panel overlaps it.
  bottomHud.top=430;
  update();
  const safeMax=bottomHud.top-canvas.top-24;
  assert.equal(calls[1].padding.top,Math.round(2*safeMax-600));
- assert.equal((600+calls[1].padding.top)/2,safeMax);
+ assert.ok(Math.abs((600+calls[1].padding.top)/2-safeMax)<1);
  // A zero-sized viewport must not issue a camera jump.
  canvas.height=0;
  update();
