@@ -23,8 +23,8 @@ test('3D navigation camera keeps the vehicle inside the HUD-safe vertical anchor
  const source=html.match(/const updateDriveCamera=\([\s\S]*?\};(?=const startDrive3d)/)?.[0];
  assert.ok(source,'Missing 3D camera update function');
  const canvas={top:100,left:0,width:390,height:600};
- const topHud={height:56,bottom:180};
- const bottomHud={height:90,top:650};
+ const topHud={getBoundingClientRect:()=>({height:56,bottom:180})};
+ const bottomHud={getBoundingClientRect:()=>({height:90,top:650})};
  const calls=[];
  const wrap={classList:{contains:name=>name==='drive-3d'}};
  const vehicle={getElement:()=>({querySelector:()=>({style:{}})})};
