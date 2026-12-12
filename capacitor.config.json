@@ -2,11 +2,12 @@
   "appId": "tr.com.rotapark.app",
   "appName": "ROTAPARK",
   "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
   "server": {
-    "url": "https://rotapark.com.tr",
-    "cleartext": false,
-    "allowNavigation": [
-      "rotapark.com.tr"
-    ]
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "cleartext": false
   }
 }

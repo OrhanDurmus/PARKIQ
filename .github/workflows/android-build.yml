@@ -26,11 +26,18 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Prepare web and Android
+      - name: Verify local Android bundle and staging API configuration
         run: |
-          npm run mobile:prepare
-          npx cap add android
-          npx cap sync android
+          node - <<'NODE'
+          const fs=require('fs');
+          const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+          if(c.appId!=='tr.com.rotapark.app') throw Error('Unexpected Android application ID');
+          if(c.server?.url) throw Error('Android bundle must not load a remote app URL');
+          console.log('Android package uses the local web bundle; API origin is staging.');
+          NODE
+      - name: Prepare web assets and Android project from recovery source
+        run: |
+          npm run mobile:android:sync
       - name: Build debug APK
         working-directory: android
         run: |

@@ -1,0 +1,48 @@
+html body header {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
+  align-items: start !important;
+  gap: clamp(6px, 2vw, 16px) !important;
+  padding: clamp(8px, 3vw, 24px) !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  background: #080705 !important;
+}
+html body header #sideMenuOpen,
+html body header #rotaparkAccountLink,
+html body header #rpNotificationShortcut {
+  position: static !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 4px 10px !important;
+  opacity: 1 !important;
+  background: #100c07 !important;
+  border: 1px solid #dbaf54 !important;
+  border-radius: 14px !important;
+  color: #ffe4a1 !important;
+  font-size: 15px !important;
+}
+html body header #rotaparkAccountLink { justify-self: end; min-width: 0 !important; }
+html body header #rotaparkAccountLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body header #sideMenuOpen { font-size: 21px !important; }
+html body header #sideMenuOpen { grid-area: 1 / 1; }
+html body header #rotaparkAccountLink { grid-area: 1 / 2; min-width: 44px !important; }
+html body header #rpNotificationShortcut { grid-area: 1 / 3; }
+
+/* The approved artwork's top strip contains the baked-in buttons and wordmark. */
+html body header::after {
+  content: "" !important;
+  display: block !important;
+  grid-column: 1 / -1;
+  position: static !important;
+  aspect-ratio: 710 / 177;
+  background: url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg") center bottom / 100% auto no-repeat !important;
+  pointer-events: none;
+}

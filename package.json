@@ -6,8 +6,9 @@
   "scripts": {
     "mobile:prepare": "node scripts/prepare-mobile.cjs",
     "mobile:sync": "npm run mobile:prepare && npx cap sync",
-    "mobile:android": "npm run mobile:sync && npx cap open android",
-    "mobile:ios": "npm run mobile:sync && npx cap open ios"
+    "mobile:android": "npm run mobile:android:sync",
+    "mobile:ios": "npm run mobile:sync && npx cap open ios",
+    "mobile:android:sync": "npm run mobile:prepare -- --android && node scripts/sync-android.cjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0",

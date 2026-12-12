@@ -1,8 +1,9 @@
-// Create a local Capacitor web bundle without changing the deployed website.
+// Stage the current web source for a local Capacitor bundle without deployment.
 const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const out=path.join(root,'www');
+const android=process.argv.includes('--android');
 const excluded=new Set(['.git','.github','node_modules','www','tests','docs','scripts','android','ios','functions','workers','migrations','supabase']);
 const extensions=new Set(['.html','.css','.js','.json','.webmanifest','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf','.mp3','.wav','.ogg','.txt','.xml','.geojson','.csv']);
 fs.rmSync(out,{recursive:true,force:true});
@@ -19,4 +20,36 @@ function copy(src,dst,depth=0){
 }
 copy(root,out);
 if(!fs.existsSync(path.join(out,'index.html')))throw new Error('Missing index.html');
-console.log('ROTAPARK mobile web assets staged in www/');
+if(android){
+  const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
+  if(config.appId!=='tr.com.rotapark.app')throw new Error('Unexpected Android application ID');
+  if(config.server?.url)throw new Error('Bundled Android app must not load a remote server URL');
+  const api=new URL(process.env.ROTAPARK_ANDROID_API_ORIGIN||'https://rotapark-staging.pages.dev');
+  if(api.protocol!=='https:'||api.origin==='https://rotapark.com.tr'||api.username||api.password||api.search||api.hash||api.pathname!=='/'){
+    throw new Error('Android API origin must be an HTTPS staging origin');
+  }
+  function prepare(dir){
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      const file=path.join(dir,entry.name);
+      if(entry.isDirectory()){prepare(file);continue;}
+      if(!file.endsWith('.html')&&!file.endsWith('.js'))continue;
+      let source=fs.readFileSync(file,'utf8');
+      if(!file.endsWith('.html'))continue;
+      source=source.replace(/(['"])(\/(?:account|notifications|support-archive)\/)(?=[?'\"])/g,'$1$2index.html');
+      source=source.replace("if('serviceWorker' in navigator)","if(!window.rotaparkAndroidAuth&&'serviceWorker' in navigator)");
+      if(file===path.join(out,'index.html')){
+        source=source.replace('class="header-brand"><img src="/apple-touch-icon.jpg"','class="header-brand"><img src="/rotapark-icon-192.png"');
+        source=source.replace('</head>','<link rel="stylesheet" href="/themes/android-header.css"></head>');
+        source=source.replace(' navigator.geolocation.getCurrentPosition(function(p){',' (window.rotaparkAndroidLocate || navigator.geolocation.getCurrentPosition.bind(navigator.geolocation))(function(p){');
+        source=source.replace('startupGpsRequested=true;navigator.geolocation.getCurrentPosition(','startupGpsRequested=true;(window.rotaparkAndroidLocate || navigator.geolocation.getCurrentPosition.bind(navigator.geolocation))(');
+        source=source.replace("Konum izni ve GPS yanıtı bekleniyor…';navigator.geolocation.getCurrentPosition(","Konum izni ve GPS yanıtı bekleniyor…';(window.rotaparkAndroidLocate || navigator.geolocation.getCurrentPosition.bind(navigator.geolocation))(");
+        source=source.replace('Safari site ayarlarını kontrol edin.','Android Ayarlar üzerinden ROTAPARK konum iznini açın.');
+        source=source.replace('iPhone Safari konum iznini açın.','Android Ayarlar üzerinden ROTAPARK konum iznini açın.');
+      }
+      source=source.replace(/<head[^>]*>/i,head=>head+`<script src="/src/android-mobile.js" data-api-origin="${api.origin}"></script>`);
+      fs.writeFileSync(file,source);
+    }
+  }
+  prepare(out);
+}
+console.log(android?'ROTAPARK Android web assets staged locally for staging APIs.':'ROTAPARK mobile web assets staged locally.');

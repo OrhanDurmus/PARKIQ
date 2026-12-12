@@ -20,8 +20,10 @@ test('main HTML has parseable inline JavaScript',()=>{
 });
 
 test('3D navigation camera keeps the vehicle inside the HUD-safe vertical anchor',()=>{
- const source=html.match(/const updateDriveCamera=\([\s\S]*?\};(?=const startDrive3d)/)?.[0];
- assert.ok(source,'Missing 3D camera update function');
+ const start=html.indexOf('let qaDriveZoom=null,qaArrivalTimer=0,qaZoomGesture=false,qaResetZoom=true,qaCameraState=');
+ const end=html.indexOf('};const startDrive3d=',start);
+ const source=start>=0&&end>=0?html.slice(start,end+2):'';
+ assert.ok(source.includes('const updateDriveCamera='),'Missing 3D camera return state and update function');
  const canvas={top:100,left:0,width:390,height:600};
  const topHud={getBoundingClientRect:()=>({height:56,bottom:180})};
  const bottomHud={getBoundingClientRect:()=>({height:90,top:650})};
@@ -31,7 +33,8 @@ test('3D navigation camera keeps the vehicle inside the HUD-safe vertical anchor
  const context={
   drive3dReady:true,followGps:true,drivePose:{lng:29,lat:41,bearing:73},lastGps:null,lastHeading:null,
   drivingCamera:{zoom:18.05,pitch:45,vehicleY:.68},
-  drive3d:{getContainer:()=>({getBoundingClientRect:()=>canvas}),jumpTo:options=>calls.push(options),easeTo:options=>calls.push(options)},
+  performance:{now:()=>0},
+  drive3d:{isZooming:()=>false,getZoom:()=>18.05,getCenter:()=>({lng:29,lat:41}),project:()=>({x:195,y:408}),getContainer:()=>({getBoundingClientRect:()=>canvas}),jumpTo:options=>calls.push(options),easeTo:options=>calls.push(options)},
   drive3dVehicle:vehicle,
   $:id=>id==='mapWrap'?wrap:{shadowRoot:{querySelector:selector=>selector==='.turn'?topHud:bottomHud}}
  };
