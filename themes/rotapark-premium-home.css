@@ -1,7 +1,7 @@
 /* ROTAPARK screenshot-reference home: preview only, real live map and cards. */
 :root{--rp-gold:#f7c44e}
 body{background:#050609!important;color:#f7f4e9!important}
-header{background:linear-gradient(180deg,#04102430,#02030655),url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg?v=20261117-no-legacy341") center/cover,#070b13!important;position:relative!important;box-sizing:border-box!important;border-bottom:1px solid #e4a93d!important}
+header{background:linear-gradient(180deg,#04102430,#02030655),url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp") center/cover,#070b13!important;position:relative!important;box-sizing:border-box!important;border-bottom:1px solid #e4a93d!important}
 header .header-brand img{border-radius:0!important;box-shadow:none!important;object-fit:contain!important}
 header .header-brand h1{font-style:italic!important;white-space:nowrap!important;color:#fff!important}
 header .header-brand h1 span{color:#f6bd4c!important}
@@ -394,7 +394,7 @@ body,main,.app-shell{background-color:#050506!important;color:#f7f3e8!important}
 }
 
 /* Nationwide brand header: Istanbul panorama is intentionally removed. */
-header{background-image:linear-gradient(180deg,#03040733,#03040722 60%,#03040777),url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg?v=20261117-no-legacy341")!important;background-size:cover,cover!important;background-position:center,center 45%!important;background-repeat:no-repeat!important}
+header{background-image:linear-gradient(180deg,#03040733,#03040722 60%,#03040777),url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp")!important;background-size:cover,cover!important;background-position:center,center 45%!important;background-repeat:no-repeat!important}
 header::before,header::after{background-image:none!important}
 
 /* Original first concept: separate luxury wordmark from the nationwide route hero.
@@ -407,7 +407,7 @@ header::before,header::after{background-image:none!important}
   grid-template-rows:61px 25px 1fr!important;
   align-items:center!important;
   background-color:#030405!important;
-  background-image:linear-gradient(180deg,#030405 0%,#030405 22%,#03040555 52%,#03040515 100%),url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg?v=20261117-no-legacy341")!important;
+  background-image:linear-gradient(180deg,#030405 0%,#030405 22%,#03040555 52%,#03040515 100%),url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp")!important;
   background-size:100% 100%,auto 176px!important;
   background-position:center,center bottom!important;
   background-repeat:no-repeat!important;
@@ -443,8 +443,8 @@ header::before,header::after{background-image:none!important}
  header #rotaparkAccountLink{grid-column:4!important;grid-row:1!important;z-index:3!important}
 }
 
-/* ORIGINAL USER-APPROVED HERO PHOTO — no redraws, no SVG.
-   The JPG already contains the logo, menu and login art; transparent hit areas
+/* Approved hero artwork with the gold wordmark pin.
+   The image already contains the logo, menu and login art; transparent hit areas
    retain real menu/login actions without duplicate text or icons. */
 @media(max-width:600px){
  header{
@@ -457,7 +457,7 @@ header::before,header::after{background-image:none!important}
   aspect-ratio:710/267!important;
   padding:0!important;
   margin:0!important;
-  background:#020202 url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg") center center/100% 100% no-repeat!important;
+  background:#020202 url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp") center center/100% 100% no-repeat!important;
   border-bottom:1px solid #d7a13c!important;
  }
  header::before,header::after{display:none!important;content:none!important}
@@ -604,7 +604,7 @@ header #rpNotificationShortcut:focus-visible{outline:2px solid #ffe18c!important
  header #rpNotificationShortcut svg{width:17px!important;height:17px!important}
 }
 
-/* Tablet parity: the phone's approved JPG is the actual hero. Previous
+/* Tablet parity: the phone's approved artwork is the actual hero. Previous
    tablet CSS kept the legacy nationwide SVG, so cache busts could not fix it. */
 @media (min-width:601px){
  header{
@@ -613,7 +613,7 @@ header #rpNotificationShortcut:focus-visible{outline:2px solid #ffe18c!important
   min-height:0!important;aspect-ratio:auto!important;
   padding:0!important;margin:0!important;
   background-color:#020202!important;
-  background-image:url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg")!important;
+  background-image:url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp")!important;
   background-position:center center!important;
   background-size:100% 100%!important;
   background-repeat:no-repeat!important;

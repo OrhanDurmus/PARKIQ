@@ -43,6 +43,6 @@ html body header::after {
   grid-column: 1 / -1;
   position: static !important;
   aspect-ratio: 710 / 177;
-  background: url("/themes/rotapark-ilk-eskiz-ust-gorsel.jpg") center bottom / 100% auto no-repeat !important;
+  background: url("/themes/rotapark-ilk-eskiz-ust-gorsel-pin.webp") center bottom / 100% auto no-repeat !important;
   pointer-events: none;
 }

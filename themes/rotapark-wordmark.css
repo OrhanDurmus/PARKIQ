@@ -1,0 +1,27 @@
+.rp-wordmark-pin {
+  position: relative;
+  color: transparent !important;
+  text-shadow: none;
+}
+
+.rp-wordmark-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: .12em;
+  width: .64em;
+  height: .75em;
+  transform: translateX(-50%);
+  background: url("/themes/rotapark-wordmark-pin.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .rp-wordmark-pin {
+    color: inherit !important;
+  }
+
+  .rp-wordmark-pin::after {
+    display: none;
+  }
+}
