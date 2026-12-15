@@ -12,7 +12,7 @@ test('staff task module parses and is loaded as a module',async()=>{
 });
 test('blocked list and unblock use distinct server RPCs',()=>{
   assert.match(ui,/client\.rpc\('rotapark_staff_blocked_members'\)/);
-  assert.match(ui,/client\.rpc\('rotapark_staff_unblock_member',\{p_email:member\.email,p_reason:reason\}\)/);
+  assert.match(ui,/managementMemberAction\(client,'unblock_member',\{p_email:member\.email,p_reason:reason\}\)/);
   assert.match(ui,/await allowed\(permission\)/);
 });
 test('unblock requires reason and explicit confirmation',()=>{

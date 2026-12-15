@@ -1,0 +1,65 @@
+.management-page {
+  color-scheme: dark;
+  --surface: #171512;
+  --field: #24201a;
+  --border: #6c562a;
+  --gold: #e9c77e;
+  --text: #f4f0e7;
+  --muted: #c5bbab;
+  margin: 0;
+  background: #090909;
+  color: var(--text);
+  font: 16px system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.management-page *, .management-page *::before, .management-page *::after { box-sizing: border-box; }
+.management-page [hidden] { display: none !important; }
+.management-page main { width: 100%; max-width: 1040px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+.management-page .management-heading { margin-bottom: 18px; }
+.management-page .management-brand { font-weight: 750; letter-spacing: .12em; text-decoration: none; }
+.management-page h1 { margin: 12px 0; font-size: clamp(1.55rem, 5vw, 2.2rem); }
+.management-page :is(h1, h2, a) { color: var(--gold); }
+.management-page :is(p, .muted, .note, .details) { color: var(--muted); }
+.management-page :is(section, .card, .panel, .ticket, .info, .member, article, .metric, .report-item) {
+  background: var(--surface);
+  border-color: var(--border);
+}
+.management-page section { border: 1px solid var(--border); border-radius: 12px; padding: clamp(12px, 3vw, 20px); margin-block: 16px; }
+.management-page :is(input, select, textarea, button) {
+  font: inherit;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.management-page :is(input, select, textarea, button):not([type=checkbox]) { padding: 8px 12px; }
+.management-page input[type=checkbox] { min-height: 0; accent-color: var(--gold); }
+.management-page button:not(:disabled) { cursor: pointer; }
+.management-page :is(button, .secondary, .pill, .tag, .staff-summary span) {
+  background: #302617;
+  color: var(--text);
+  border-color: var(--border);
+}
+.management-page :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.management-page .management-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 9px;
+}
+.management-page .management-links a {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 9px 12px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+}
+.management-page .management-links a:hover { border-color: var(--gold); }
+.management-page .mfa-code { display: block; max-width: 100%; height: auto; padding: 8px; background: white; }
+.management-page #mfa label { display: grid; gap: 8px; max-width: 25rem; margin-block: 10px; }
+.management-page #mfa form { margin-top: 12px; }
+.management-page :is(.staff-line, .staff-actions) { flex-wrap: wrap; }

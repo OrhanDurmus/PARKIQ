@@ -1,3 +1,5 @@
+import { requireManagementSession, managementToken, staffFetch, watchAccount, managementMemberAction } from "../session.mjs";
+
 const tasks = new Map([
   ['support',['Destek talepleri','support.read']], ['parking',['İşletme otoparklarını düzenle','parking_records.edit']],
   ['announce',['Toplu duyuru yayınla','announcements.publish']], ['block',['Üye engelle','users.block']],
@@ -6,7 +8,7 @@ const tasks = new Map([
 const task = new URLSearchParams(location.search).get('task');
 const status = document.querySelector('#status');
 const panel = document.querySelector('#panel');
-let client, userId, offset = 0, source = 'contact', archive = false;
+let client, identity, offset = 0, source = 'contact', archive = false;
 function element(tag, text) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -41,13 +43,11 @@ async function execute(action) {
   } finally { panel.disabled=false; }
 }
 async function token() {
-  const {data:{session},error}=await client.auth.getSession();
-  if (error || !session?.access_token || session.user.id!==userId) throw Error('Oturum değişti. Yeniden giriş yapın.');
-  return session.access_token;
+  return managementToken(identity);
 }
 async function api(url,body) {
-  return fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{
-    Authorization:'Bearer '+await token(),'Content-Type':'application/json'
+  return staffFetch(identity,url,{method:body?'POST':'GET',headers:{
+    'Content-Type':'application/json'
   },body:body?JSON.stringify(body):undefined});
 }
 function ensure(response) {
@@ -136,7 +136,7 @@ async function renderBlockedMembers() {
         return;
       }
       await token();
-      const {error}=await client.rpc('rotapark_staff_unblock_member',{p_email:member.email,p_reason:reason});
+      const {error}=await managementMemberAction(client,'unblock_member',{p_email:member.email,p_reason:reason});
       if (error) throw Error(error.code==='42501'?'Engel kaldırma yetkiniz yok.':error.code==='22023'?'Hesap engelli değil veya işlem yapılamıyor.':'Engel kaldırılamadı. Staging yapılandırmasını kontrol edin.');
       status.textContent='Engel kaldırıldı ve işlem kaydedildi.';
       await renderBlockedMembers();
@@ -154,7 +154,7 @@ function renderAction() {
       ensure(await api('/api/staff/tasks?task=announce',{message:message.value,type:type.value,durationHours:Number(duration.value)}));
     } else {
       await token();
-      const {error}=await client.rpc('rotapark_staff_member_task',{
+      const {error}=await managementMemberAction(client,'member_task',{
         p_task:block?'block':operation.value,p_email:email.value.trim(),p_reason:block?reason.value.trim():''
       });
       if (error) throw Error(error.code==='42501'?'Bu işlem için yetkiniz yok.':error.code==='22023'?'Hedef hesap veya engel nedeni uygun değil.':'Üye işlemi tamamlanamadı. Staging yapılandırmasını kontrol edin.');
@@ -187,21 +187,10 @@ await execute(async()=>{
   const [title,permission]=tasks.get(task);
   document.querySelector('#title').textContent=title;
   document.title=title+' • ROTAPARK';
-  const res=await fetch('/api/auth-config',{cache:'no-store'});
-  ensure(res);
-  const cfg=await res.json();
-  if (!cfg?.configured || typeof cfg.url!=='string' || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(cfg.url) ||
-      typeof cfg.anonKey!=='string' || !cfg.anonKey) throw Error('Giriş yapılandırması bulunamadı.');
-  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-  client=createClient(cfg.url,cfg.anonKey,{auth:{flowType:'pkce',detectSessionInUrl:false}});
-  const {data:{user},error}=await client.auth.getUser();
-  if (error || !user?.id) throw Error('Önce ROTAPARK hesabına giriş yapın.');
-  userId=user.id;
+  identity=await requireManagementSession(task==='moderators' ? ['founder','admin'] : undefined);
+  client=identity.client;
+  watchAccount(identity);
   if (!await allowed(permission)) throw Error('Bu göreve erişim yetkiniz yok.');
-  if (task==='moderators') {
-    const {data:role,error}=await client.rpc('rotapark_my_role');
-    if (error || !['founder','admin'].includes(role)) throw Error('Bu göreve erişim yetkiniz yok.');
-  }
   if (task==='parking' || task==='support') await renderList();
   else renderAction();
   panel.hidden=false;

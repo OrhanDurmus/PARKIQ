@@ -7,10 +7,15 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rotapark-staff-check-'));
 try {
   for (const page of pages) {
     const html = fs.readFileSync(page, 'utf8');
-    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-      .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
-    if (!scripts.length) throw new Error(page + ': no inline scripts found');
-    scripts.forEach(([, , body], index) => {
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    if (!scripts.length) throw new Error(page + ': no scripts found');
+    scripts.forEach(([, attrs, body], index) => {
+      const localFile = /\bsrc="(\.\/[-\w]+\.mjs)"/.exec(attrs)?.[1];
+      if (localFile) {
+        execFileSync(process.execPath, ['--check', path.resolve(path.dirname(page), localFile)], { stdio: 'pipe' });
+        return;
+      }
+      if (/\bsrc\s*=/.test(attrs) || !body.trim()) return;
       const file = path.join(dir, 'staff-' + index + '.mjs');
       fs.writeFileSync(file, body);
       execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });

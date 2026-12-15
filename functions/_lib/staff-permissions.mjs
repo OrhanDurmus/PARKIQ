@@ -20,6 +20,20 @@ const deny = (status, error) => ({
 });
 export async function checkStaffPermission(request, env, permission, fetcher = fetch) {
   if (!PERMISSIONS.has(permission)) return deny(403, 'permission_denied');
+  const result = await checkStaffRpc(request, env, 'rotapark_staff_has_permission', { p_permission: permission }, fetcher);
+  return result.ok ? { ok: true, userId: result.user.id } : result;
+}
+
+export function checkFounderSession(request, env, fetcher = fetch) {
+  return checkStaffRpc(request, env, 'rotapark_admin_is_founder', {}, fetcher);
+}
+
+export function checkDelegatedStaffSession(request, env, permission, fetcher = fetch) {
+  if (!PERMISSIONS.has(permission)) return deny(403, 'permission_denied');
+  return checkStaffRpc(request, env, 'rotapark_staff_has_permission', { p_permission: permission }, fetcher);
+}
+
+async function checkStaffRpc(request, env, rpc, parameters, fetcher) {
   const match = /^Bearer ([^\s]+)$/.exec(request.headers.get('Authorization') || '');
   if (!match) return deny(401, 'authentication_required');
   const url = String(env?.SUPABASE_URL || '').trim().replace(/\/$/, '');
@@ -40,10 +54,10 @@ export async function checkStaffPermission(request, env, permission, fetcher = f
     if (typeof user?.id !== 'string' || !user.id) {
       return deny(401, 'authentication_required');
     }
-    const rpcResponse = await fetcher(url + '/rest/v1/rpc/rotapark_staff_has_permission', {
+    const rpcResponse = await fetcher(url + '/rest/v1/rpc/' + rpc, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_permission: permission }),
+      body: JSON.stringify(parameters),
       signal: AbortSignal.timeout(6000),
     });
     if (!rpcResponse.ok) return deny(503, 'authorization_unavailable');
@@ -51,7 +65,7 @@ export async function checkStaffPermission(request, env, permission, fetcher = f
     if (allowed !== true) return allowed === false
       ? deny(403, 'permission_denied')
       : deny(503, 'authorization_unavailable');
-    return { ok: true, userId: user.id };
+    return { ok: true, user };
   } catch {
     return deny(503, 'authorization_unavailable');
   }

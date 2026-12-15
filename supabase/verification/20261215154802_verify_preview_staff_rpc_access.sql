@@ -1,4 +1,4 @@
--- Run only against the existing ROTAPARK Preview project after the migration.
+-- Run only against the existing ROTAPARK Preview project after both Preview migrations.
 -- All test identities, bans, role and audit rows are synthetic and rolled back.
 begin;
 set local lock_timeout = '4s';
@@ -26,6 +26,9 @@ $fixtures$;
 set local role anon;
 do $anonymous$
 begin
+  if has_function_privilege('anon', 'public.rotapark_management_member_action(text,jsonb)', 'EXECUTE') then
+    raise exception 'Anonymous write adapter is open';
+  end if;
   begin
     perform public.rotapark_list_staff();
     raise exception 'Anonymous list was allowed';
@@ -46,6 +49,13 @@ declare
   target_id uuid := (ids->>'target')::uuid;
   target_email text := 'audit-' || target_id || '@example.invalid';
 begin
+  if has_function_privilege('authenticated', 'public.rotapark_set_staff_role(text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.rotapark_staff_member_task(text,text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.rotapark_staff_unblock_member(text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.rotapark_founder_set_role_permission(text,text,boolean)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.rotapark_set_member_block_with_reason(uuid,boolean,text)', 'EXECUTE') then
+    raise exception 'A lower-level writer remains callable';
+  end if;
   foreach caller in array array['admin', 'moderator', 'user'] loop
     foreach assurance in array array['aal1', 'aal2'] loop
       method := case assurance when 'aal2' then 'totp' else 'password' end;
@@ -66,7 +76,8 @@ begin
       exception when insufficient_privilege then null;
       end;
       begin
-        perform public.rotapark_founder_set_role_permission('admin', 'users.block', true);
+        perform public.rotapark_management_member_action('set_role_permission',
+          jsonb_build_object('p_role','admin','p_permission','users.block','p_enabled',true,'p_reason','Synthetic audit'));
         raise exception 'Permission mutation was allowed for % %', caller, assurance;
       exception when insufficient_privilege then null;
       end;
@@ -94,16 +105,20 @@ begin
   if public.rotapark_staff_has_permission('users.block') is not true then
     raise exception 'Admin fixture requires the existing Preview users.block grant';
   end if;
-  perform public.rotapark_staff_member_task('block', target_email, 'Synthetic audit');
+  perform public.rotapark_management_member_action('member_task',
+    jsonb_build_object('p_task','block','p_email',target_email,'p_reason','Synthetic audit'));
   if not exists(select 1 from public.rotapark_staff_blocked_members() rows where rows.user_id = target_id) then
     raise exception 'Synthetic member was not listed';
   end if;
-  perform public.rotapark_staff_unblock_member(target_email, 'Synthetic audit rollback');
+  perform public.rotapark_management_member_action('unblock_member',
+    jsonb_build_object('p_email',target_email,'p_reason','Synthetic audit rollback'));
   if exists(select 1 from public.rotapark_staff_blocked_members() rows where rows.user_id = target_id) then
     raise exception 'Synthetic member remained blocked';
   end if;
-  perform public.rotapark_staff_member_task('appoint', target_email, '');
-  perform public.rotapark_staff_member_task('remove', target_email, '');
+  perform public.rotapark_management_member_action('member_task',
+    jsonb_build_object('p_task','appoint','p_email',target_email));
+  perform public.rotapark_management_member_action('member_task',
+    jsonb_build_object('p_task','remove','p_email',target_email));
 end;
 $matrix$;
 reset role;

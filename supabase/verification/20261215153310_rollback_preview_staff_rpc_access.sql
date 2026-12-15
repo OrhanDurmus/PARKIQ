@@ -1,4 +1,4 @@
--- Preview rollback for 20261215153213. Applied permission edits and their audit entries are retained.
+-- Preview rollback for 20261215153310. Applied permission edits and their audit entries are retained.
 begin;
 revoke execute on function
   public.rotapark_find_user(text),

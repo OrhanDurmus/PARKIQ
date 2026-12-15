@@ -1,13 +1,32 @@
-// Lightweight public diagnostics: never expose tokens or individual parking data.
-export async function onRequestGet({request}){
-  try{
-    const origin=new URL(request.url).origin;
-    const response=await fetch(origin+'/api/ispark-occupancy',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(8500)});
-    if(!response.ok)return Response.json({ok:false,status:'api_http_error',httpStatus:response.status},{headers:{'Cache-Control':'no-store'}});
-    const data=await response.json();
-    const points=Array.isArray(data.points)?data.points:[];
-    const fallback=data.upstreamUnavailable===true;
-    const state=data.unavailable?'unavailable':fallback?'stored_snapshot':points.length?'source_response':'empty';
-    return Response.json({ok:points.length>0,status:state,source:data.source||null,parkingCount:points.length,verifiedLiveCount:points.filter(p=>p.verifiedLive===true).length,receivedAt:data.receivedAt||null,snapshotAgeMinutes:data.snapshotAgeMinutes??null,upstreamUnavailable:fallback,diagnostic:data.diagnostic||null,exampleName:points[0]?.name||null,note:fallback?'İBB erişimi başarısız; kayıtlı veri kullanılıyor.':'Kaynak yanıtı mevcut; canlı doluluk yalnızca doğrulanmışsa gösterilir.'},{headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-  }catch(error){return Response.json({ok:false,status:'check_failed',errorType:error?.name||'UnknownError'},{headers:{'Cache-Control':'no-store'}});}
+import { onRequestGet as occupancyResponse } from './ispark-occupancy.js';
+
+const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+
+// Use the same cache, bounded adapter and KV fallback as the map without
+// sending a second request through the Pages deployment's public URL.
+export async function onRequestGet({ request, env }) {
+  try {
+    const response = await occupancyResponse({ request, env });
+    const data = await response.json();
+    const points = data.points;
+    if (!Array.isArray(points)) throw Error('Invalid occupancy response');
+    const fallback = data.upstreamUnavailable === true;
+    const unavailable = data.unavailable === true;
+    const status = unavailable ? 'unavailable' : fallback ? 'stored_snapshot' : points.length ? 'source_response' : 'empty';
+    const note = unavailable ? 'İBB kaynağına ulaşılamadı ve kullanılabilir kayıtlı veri bulunamadı.'
+      : fallback ? 'İBB kaynağına ulaşılamadı. Doğrulanmamış kayıtlı veri gösteriliyor.'
+      : points.length ? 'Kaynak yanıt verdi. Yalnızca güncel kayıtlar canlı olarak işaretlenir.'
+      : 'Kaynak yanıtında kullanılabilir kayıt bulunamadı.';
+
+    return Response.json({
+      ok: points.length > 0, status, source: data.source || null,
+      parkingCount: points.length,
+      verifiedLiveCount: points.filter(point => point.verifiedLive === true).length,
+      receivedAt: data.receivedAt || null, snapshotAgeMinutes: data.snapshotAgeMinutes ?? null,
+      upstreamUnavailable: fallback || unavailable,
+      diagnostic: data.diagnostic || null, exampleName: points[0]?.name || null, note
+    }, { headers });
+  } catch {
+    return Response.json({ ok: false, status: 'check_failed' }, { headers, status: 503 });
+  }
 }

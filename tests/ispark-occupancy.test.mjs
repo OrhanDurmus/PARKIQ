@@ -56,3 +56,29 @@ test('İSPARK shares upstream work, serves last-good data without live flags, an
  assert.equal((await call()).liveCount,1);
  assert.equal(calls,4);
 });
+
+test('İSPARK status uses the in-process adapter and reports an honest source timeout', async t => {
+ const {onRequestGet: status} = await import('../functions/api/ispark-status.js');
+ const request = new Request('https://preview.test/api/ispark-status');
+ const seen = [];
+ t.mock.method(globalThis, 'fetch', async url => {
+  seen.push(String(url));
+  throw new DOMException('fixture timeout', 'TimeoutError');
+ });
+ const missing = await (await status({request, env:{}})).json();
+ assert.deepEqual(seen, ['https://api.ibb.gov.tr/ispark/Park']);
+ assert.equal(missing.status, 'unavailable');
+ assert.equal(missing.upstreamUnavailable, true);
+ assert.equal(missing.diagnostic.reason, 'timeout');
+ assert.equal(missing.verifiedLiveCount, 0);
+ assert.match(missing.note, /ulaşılamadı/);
+ const stored = await (await status({
+  request, env:{ISPARK_SNAPSHOTS:{get:async()=>({
+   receivedAt:new Date().toISOString(),
+   points:[{name:'Fixture',freeSpaces:1,verifiedLive:true,occupancyUpdatedAt:new Date().toISOString()}]
+  })}}
+ })).json();
+ assert.equal(stored.status, 'stored_snapshot');
+ assert.equal(stored.parkingCount, 1);
+ assert.equal(stored.verifiedLiveCount, 0);
+});

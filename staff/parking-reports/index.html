@@ -9,8 +9,8 @@ button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,a:focus-visi
 nav[hidden]{display:none}button[aria-pressed="true"]{border-color:#e9c77e;color:#e9c77e}
 nav{display:flex;gap:8px;flex-wrap:wrap}article{border-top:1px solid #453923;padding:12px 0;overflow-wrap:anywhere}
 small,.muted{color:#c7bdab}#list{margin-top:12px}pre{white-space:pre-wrap}
-</style></head>
-<body><main><p><a href="/staff/">← Yönetim Merkezi</a></p><section>
+</style><link rel="stylesheet" href="/themes/rotapark-management.css"></head>
+<body class="management-page"><main><p><a href="/staff/">← Yönetim Merkezi</a></p><section>
 <h1>🅿️ Park Bildirimleri</h1>
 <p class="muted">Yetkisi olan personel bekleyen bildirimleri onaylayabilir veya reddedebilir. Arşivleme etkin değil.</p>
 <p id="status" role="status">Yetki doğrulanıyor…</p><p id="access" class="muted" role="status"></p><button type="button" id="refresh" hidden>Listeyi yenile</button>
@@ -18,8 +18,9 @@ small,.muted{color:#c7bdab}#list{margin-top:12px}pre{white-space:pre-wrap}
 <div id="list" aria-live="polite"></div>
 </section></main>
 <script type="module">
+import {requireManagementSession,staffFetch,staffCapability,watchAccount} from "../session.mjs";
 const status=document.getElementById('status'),list=document.getElementById('list'),filters=document.getElementById('filters');
-let token='',canModerate=false,currentStatus='pending',busy=false;
+let identity,canModerate=false,currentStatus='pending',busy=false;
 const refresh=document.getElementById('refresh'),access=document.getElementById('access');
 refresh.addEventListener('click',()=>{if(!busy)void load(currentStatus)});
 let latestLoad=0;
@@ -35,7 +36,7 @@ async function load(state){
   status.textContent='Bildirimler yükleniyor…';
   list.replaceChildren();
   try{
-    const response=await fetch('/api/staff/parking-reports?status='+encodeURIComponent(state),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    const response=await staffFetch(identity,'/api/staff/parking-reports?status='+encodeURIComponent(state));
     if(response.status===401)throw Error('Oturum sona erdi. Yeniden giriş yapın.');
     if(response.status===403){
       setModerationAccess(false);
@@ -88,8 +89,8 @@ async function decide(id,decision){
   list.querySelectorAll('button').forEach(button=>button.disabled=true);
   status.textContent='Karar kaydediliyor…';
   try{
-    const response=await fetch('/api/staff/parking-reports',{
-      method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    const response=await staffFetch(identity,'/api/staff/parking-reports',{
+      method:'PATCH',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({id,status:decision}),cache:'no-store'
     });
     if(response.status===401)throw Error('Oturum sona erdi. Yeniden giriş yapın.');
@@ -109,19 +110,10 @@ async function decide(id,decision){
   }
 }
 try{
-  const cfgResponse=await fetch('/api/auth-config',{cache:'no-store'});
-  if(!cfgResponse.ok)throw Error('Giriş ayarları alınamadı.');
-  const cfg=await cfgResponse.json();
-  if(!cfg.configured||!cfg.url||!cfg.anonKey)throw Error('Giriş yapılandırılmamış.');
-  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-  const client=createClient(cfg.url,cfg.anonKey,{auth:{flowType:'pkce',detectSessionInUrl:false}});
-  const {data:{session},error:sessionError}=await client.auth.getSession();
-  if(sessionError||!session?.access_token)throw Error('Önce ROTAPARK hesabına giriş yapın.');
-  const {data:{user},error:userError}=await client.auth.getUser();
-  if(userError||!user||user.id!==session.user.id)throw Error('Oturum doğrulanamadı.');
-  token=session.access_token;
-  const moderateResponse=await fetch('/api/staff/capability?permission=parking_reports.moderate',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-  setModerationAccess(moderateResponse.status===200);
+  identity=await requireManagementSession();
+  watchAccount(identity);
+  if (!await staffCapability(identity,'parking_reports.read')) throw Error('Park bildirimlerini görüntüleme yetkiniz yok.');
+  setModerationAccess(await staffCapability(identity,'parking_reports.moderate'));
   filters.hidden=false;
   refresh.hidden=false;
   filters.addEventListener('click',event=>{const state=event.target.closest('button[data-status]')?.dataset.status;if(state)void load(state)});
