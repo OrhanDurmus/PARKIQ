@@ -42,6 +42,27 @@ public class RotaparkAuth extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void openNavigation(PluginCall call) {
+        Uri uri = Uri.parse(call.getString("url", ""));
+        String host = uri.getHost();
+        boolean allowed = "https".equals(uri.getScheme()) && uri.getPort() == -1 &&
+            uri.getUserInfo() == null &&
+            (("www.google.com".equals(host) && "/maps/dir/".equals(uri.getPath())) ||
+             ("yandex.com.tr".equals(host) && "/maps/".equals(uri.getPath())));
+        if (!allowed) {
+            call.reject("Invalid navigation URL");
+            return;
+        }
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri)
+                .addCategory(Intent.CATEGORY_BROWSABLE));
+            call.resolve();
+        } catch (android.content.ActivityNotFoundException e) {
+            call.reject("No navigation handler installed", e);
+        }
+    }
+
     private boolean isCallback(Uri uri) {
         return uri != null && "tr.com.rotapark.app".equals(uri.getScheme()) &&
             "auth".equals(uri.getEncodedAuthority()) && "/callback".equals(uri.getPath());
