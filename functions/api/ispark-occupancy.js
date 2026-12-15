@@ -1,5 +1,6 @@
 // ROTAPARK: guarded İSPARK occupancy adapter. Unverified or stale data is never shown as live.
 const SOURCE='https://api.ibb.gov.tr/ispark/Park';
+const upstreamTimeoutMs=8000;
 // Recover UTF-8 text accidentally decoded as Windows-1252 by iOS Shortcuts.
 const cp1252={8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
 const repairName=name=>{
@@ -63,8 +64,9 @@ async function fetchOccupancy(cache,keys,env){
   const recent=await readCache(cache,keys.recent);
   if(Array.isArray(recent?.points)&&(!recent.upstreamUnavailable||snapshotTime(recent)))return recent;
   let upstreamStatus=null,stage='fetch';
+  const signal=AbortSignal.timeout(upstreamTimeoutMs);
   try{
-    const response=await fetch(SOURCE,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(4500)});
+    const response=await fetch(SOURCE,{headers:{Accept:'application/json'},signal});
     upstreamStatus=response.status;
     if(!response.ok)throw Error('Source HTTP '+upstreamStatus);
     stage='parse';
@@ -80,7 +82,8 @@ async function fetchOccupancy(cache,keys,env){
     return snapshot;
   }catch(error){
     const errorName=error instanceof Error?error.name:'UnknownError';
-    const reason=upstreamStatus!==null&&upstreamStatus>=400?'upstream_http_'+upstreamStatus:stage==='fetch'?(errorName==='TimeoutError'?'timeout':'network_error'):stage==='parse'?'invalid_json':stage==='shape'?'unexpected_payload':'no_valid_parking_records';
+    const timedOut=signal.aborted||errorName==='TimeoutError';
+    const reason=upstreamStatus!==null&&upstreamStatus>=400?'upstream_http_'+upstreamStatus:timedOut?'timeout':stage==='fetch'?'network_error':stage==='parse'?'invalid_json':stage==='shape'?'unexpected_payload':'no_valid_parking_records';
     const diagnostic={stage,reason,upstreamStatus,attempts:1};
     console.warn('ispark-occupancy upstream failure',{...diagnostic,errorName});
     const cached=await readCache(cache,keys.lastGood);

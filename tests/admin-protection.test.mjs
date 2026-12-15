@@ -101,6 +101,26 @@ test('protected routes require both identities, Preview audience and a same-orig
   assert.equal(await verifiedAdmin(request(path,'GET',undefined,{'Cf-Access-Jwt-Assertion':assertion({exp:1})}),env,mockUpstream()),null);
 });
 
+test('the branch Preview accepts only its Access audience, independent of the canonical site settings', async () => {
+  const branch = 'https://staging-rotapark-unified.rotapark-staging.pages.dev';
+  const audience = '5a9dd27933fd2a539707df57e5df8111acdece13ebfd02af05ea48286b7cd874';
+  const canonicalAudience = 'c7b0e34e2482478b3dfae84dc2e4e695069b10b6ac67bbff1209e88fc224e2ce';
+  const configured = { ...env, ACCESS_ADMIN_AUD: canonicalAudience };
+  const identity = (target, audiences, settings) => verifiedAdmin(new Request(target + '/admin/api/reports', {
+    headers: {
+      Authorization: 'Bearer synthetic-supabase-session',
+      'Cf-Access-Jwt-Assertion': assertion({ aud: audiences })
+    }
+  }), settings, mockUpstream());
+
+  assert.deepEqual(await identity(branch, [audience], configured), {userId:id});
+  assert.deepEqual(await identity(branch, [audience], {...env, ACCESS_ADMIN_AUD:undefined}), {userId:id});
+  assert.equal(await identity(branch, [canonicalAudience], configured), null);
+  assert.equal(await identity(branch, undefined, configured), null);
+  assert.deepEqual(await identity(origin, [canonicalAudience], configured), {userId:id});
+  assert.equal(await identity(origin, [audience], configured), null);
+});
+
 test('anonymous methods cannot touch any management backing store', async () => {
   for (const handlers of [support,appeals,flash,reports,users,parking,business,issueAccess]) {
     for (const [name,handler] of Object.entries(handlers)) {
@@ -143,6 +163,27 @@ test('founder parking action audits the review and archive retains the map decis
   assert.equal(database.prepare('SELECT status FROM parking_accuracy_reports').get().status,'approved');
   assert.equal((await execute('PUT',{id:1},parking.onRequestPut)).status,200);
   assert.equal(database.prepare('SELECT archived_at FROM parking_accuracy_reports').get().archived_at,null);
+});
+
+test('a D1 audit failure rolls back the parking review and permits a clean retry', async t => {
+  t.mock.method(globalThis,'fetch',mockUpstream());
+  const { database, DB } = d1(t);
+  database.exec(`
+    INSERT INTO parking_accuracy_reports(id,status,reason) VALUES(1,'pending','not_parking');
+    CREATE TRIGGER audit_unavailable BEFORE INSERT ON parking_report_review_audit
+    BEGIN SELECT RAISE(ABORT,'Synthetic audit outage'); END;
+  `);
+  const review = () => parking.onRequestPatch({
+    request: request('/admin/api/parking-accuracy-reports','PATCH',{id:1,status:'approved'}),
+    env: { ...env, DB }
+  });
+  assert.equal((await review()).status,503);
+  assert.equal(database.prepare('SELECT status FROM parking_accuracy_reports WHERE id=1').get().status,'pending');
+  assert.equal(database.prepare('SELECT count(*) AS count FROM parking_report_review_audit').get().count,0);
+
+  database.exec('DROP TRIGGER audit_unavailable');
+  assert.equal((await review()).status,200);
+  assert.equal(database.prepare('SELECT count(*) AS count FROM parking_report_review_audit').get().count,1);
 });
 
 test('business review, access creation and confirmed deletion use scoped synthetic records', async t => {

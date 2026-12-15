@@ -71,7 +71,16 @@ test('İSPARK status uses the in-process adapter and reports an honest source ti
  assert.equal(missing.upstreamUnavailable, true);
  assert.equal(missing.diagnostic.reason, 'timeout');
  assert.equal(missing.verifiedLiveCount, 0);
+ assert.equal(missing.catalog, null);
  assert.match(missing.note, /ulaşılamadı/);
+ const catalog = await (await status({request, env:{ASSETS:{fetch:async url => {
+  assert.equal(url, 'https://preview.test/data/parking-ispark.json');
+  return Response.json({retrievedOn:'2026-11-21',points:[{name:'Fixture',freeSpaces:2}]});
+ }}}})).json();
+ assert.equal(catalog.status, 'unavailable');
+ assert.equal(catalog.parkingCount, 0);
+ assert.equal(catalog.verifiedLiveCount, 0);
+ assert.deepEqual(catalog.catalog, {parkingCount:1,retrievedOn:'2026-11-21'});
  const stored = await (await status({
   request, env:{ISPARK_SNAPSHOTS:{get:async()=>({
    receivedAt:new Date().toISOString(),
@@ -81,4 +90,24 @@ test('İSPARK status uses the in-process adapter and reports an honest source ti
  assert.equal(stored.status, 'stored_snapshot');
  assert.equal(stored.parkingCount, 1);
  assert.equal(stored.verifiedLiveCount, 0);
+ assert.equal(stored.catalog, null);
+});
+
+test('İSPARK uses the bounded source budget for headers and body, and diagnoses a body timeout', async t => {
+ const signal = new AbortController();
+ t.mock.method(AbortSignal, 'timeout', ms => {
+  assert.equal(ms, 8000);
+  return signal.signal;
+ });
+ t.mock.method(globalThis, 'fetch', async (_url, options) => {
+  assert.equal(options.signal, signal.signal);
+  return { ok:true, status:200, json:async () => {
+   signal.abort();
+   throw new DOMException('fixture timeout while reading body', 'AbortError');
+  }};
+ });
+ const request = new Request('https://slow-preview.test/api/ispark-occupancy');
+ const result = await (await onRequestGet({request,env:{}})).json();
+ assert.equal(result.unavailable, true);
+ assert.deepEqual(result.diagnostic, {stage:'parse',reason:'timeout',upstreamStatus:200,attempts:1});
 });

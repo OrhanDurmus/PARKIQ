@@ -27,7 +27,8 @@ const labels={stored_snapshot:'Kayıtlı eski veri',source_response:'Kaynak yan�
 $('state').textContent=labels[data.status]||'Bilinmiyor';
 $('state').className=data.status==='source_response'?'ok':'warn';
 const last=data.receivedAt?'Son veri zamanı: '+new Date(data.receivedAt).toLocaleString('tr-TR')+'. ':'';
-$('last').textContent=last+(data.note||'');
+const catalog=data.catalog?' Otopark kataloğunda '+data.catalog.parkingCount+' kayıt var ('+data.catalog.retrievedOn+'). Doluluk bilgisi yok.':'';
+$('last').textContent=last+(data.note||'')+catalog;
 }catch(e){
  $('count').textContent=$('live').textContent='—';
  $('state').textContent='Kontrol başarısız';$('state').className='error';

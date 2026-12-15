@@ -1,17 +1,21 @@
 import { checkFounderSession } from './staff-permissions.mjs';
 
 const TEAM='plain-feather-2800.cloudflareaccess.com';
+const STAGING_PREVIEW_HOST='staging-rotapark-unified.rotapark-staging.pages.dev';
+// Public application identifier advertised by this Preview's Access login.
+const STAGING_PREVIEW_AUDIENCE='5a9dd27933fd2a539707df57e5df8111acdece13ebfd02af05ea48286b7cd874';
 const decode64=v=>{const b=atob(v.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 async function accessEmail(request,env,fetcher){
- if(!['GET', 'HEAD'].includes(request.method)&&request.headers.get('Origin')!==new URL(request.url).origin)return null;
+ const url=new URL(request.url);
+ if(!['GET', 'HEAD'].includes(request.method)&&request.headers.get('Origin')!==url.origin)return null;
  const token=request.headers.get('Cf-Access-Jwt-Assertion');
  if(!token)return null;
  const parts=token.split('.');if(parts.length!==3)return null;
  let header,claims;
  try{header=JSON.parse(new TextDecoder().decode(decode64(parts[0])));claims=JSON.parse(new TextDecoder().decode(decode64(parts[1])))}catch{return null}
  if(header?.alg!=='RS256'||typeof header.kid!=='string'||!header.kid||claims?.iss!=='https://'+TEAM||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||(claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>Date.now()/1000)))return null;
- // Optional strict application audience when configured in Pages environment.
- if(env.ACCESS_ADMIN_AUD&&!(Array.isArray(claims.aud)?claims.aud:[claims.aud]).includes(env.ACCESS_ADMIN_AUD))return null;
+ const audience=url.hostname===STAGING_PREVIEW_HOST?STAGING_PREVIEW_AUDIENCE:env.ACCESS_ADMIN_AUD;
+ if(audience&&!(Array.isArray(claims.aud)?claims.aud:[claims.aud]).includes(audience))return null;
  const permitted=String(env.ACCESS_ADMIN_EMAILS||'o.durmus1903@gmail.com').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
  if(!permitted.includes(typeof claims.email==='string'?claims.email.trim().toLowerCase():''))return null;
  try{
