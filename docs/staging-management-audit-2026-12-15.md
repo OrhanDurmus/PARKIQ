@@ -1,6 +1,6 @@
 # ROTAPARK staging yönetim denetimi
 
-Başlangıç `a05fd4185e2c461bafaef53b5abf23bc3a6d8e31`, hedef `staging/rotapark-unified`. Mevcut [Preview Yönetim Merkezi](https://rotapark-staging.pages.dev/staff/) ve onun [Kurucu Paneli](https://rotapark-staging.pages.dev/admin/) kontrol edildi. Preview kimlik yapılandırması `rotapark-preview` Supabase projesiyle eşleşti. Production uçlarına yazılmadı. Hazırlık ve doğrulama Android derlemesi başlatmadı.
+Başlangıç `a05fd4185e2c461bafaef53b5abf23bc3a6d8e31`, hedef `staging/rotapark-unified`. Mevcut staging projesinin kimlik yapılandırması `rotapark-preview` Supabase projesiyle eşleşti. Güncel kaynak [dal Preview Yönetim Merkezi](https://staging-rotapark-unified.rotapark-staging.pages.dev/staff/) ve [dal Preview Kurucu Paneli](https://staging-rotapark-unified.rotapark-staging.pages.dev/admin/) adreslerinde Cloudflare Access gerektirir. Production uçlarına yazılmadı. İlk staging push'u mevcut Android test işini otomatik tetikledi. İş derleme sırasında iptal edildi ve APK yükleme adımı atlandı. Mobil paketleme değişikliği geri alındı. [İptal edilen çalışma](https://github.com/OrhanDurmus/PARKIQ/actions/runs/49581718728)
 
 ## Modüller ve sonuçlar
 
