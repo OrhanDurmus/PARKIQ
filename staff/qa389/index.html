@@ -1,0 +1,33 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Preview • SHIELD 389</title>
+<body style="background:#101217;color:#eee;font:18px system-ui;margin:5vw">
+<h1>Preview · SHIELD 389</h1>
+<button id="kv">KV kontrolü</button>
+<button id="park">Sentetik kararı gönder</button>
+<pre id="log"></pre>
+<script type="module">
+import {requireManagementSession,staffFetch} from '../session.mjs';
+const log=document.querySelector('#log');
+const operationId='77d3c50a-45a2-4125-9d54-b682a67e4e89';
+const marker='QA389-'+operationId;
+const session=await requireManagementSession();
+let id=Number(sessionStorage.getItem(marker));
+async function run(kind){
+ const api='/api/staff/parking-reports';
+ if(kind==='park'&&!id){
+  const response=await staffFetch(session,api+'?status=pending');
+  const rows=(await response.json()).reports?.filter(r=>r.name===marker&&r.note===marker&&r.osm_id===marker&&r.lat===0&&r.lng===0);
+  if(rows?.length!==1)throw Error('Test kaydı bulunamadı');
+  id=rows[0].id;
+  sessionStorage.setItem(marker,String(id));
+ }
+ const r=await staffFetch(session,kind==='park'?api:'/api/staff/kv389',kind==='park'?{
+  method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status:'rejected',operationId})
+ }:{method:'POST'});
+ log.textContent+=kind+' '+r.status+' '+JSON.stringify(await r.json())+'\n';
+}
+for(const button of document.querySelectorAll('button')) button.onclick=async()=>{
+ button.disabled=true;
+ try{await run(button.id)}catch(e){log.textContent+=e.message+'\n'}finally{button.disabled=false}
+};
+log.textContent='Oturum hazır\n';
+</script></body></html>

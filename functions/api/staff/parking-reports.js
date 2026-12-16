@@ -1,3 +1,4 @@
+import { authority, bridge, review } from '../../_lib/shield389.mjs';
 import { checkStaffPermission } from '../../_lib/staff-permissions.mjs';
 const reply = (body, status = 200) => Response.json(body, { status, headers: {
   'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -25,33 +26,23 @@ export async function onRequestGet({ request, env }) {
  * read permission alone is never sufficient to change a report.
  */
 export async function onRequestPatch({ request, env }) {
-  const gate = await checkStaffPermission(request, env, 'parking_reports.moderate');
-  if (!gate.ok) return reply({ error: gate.error }, gate.status);
-  if (!env.DB) return reply({ error: 'storage_unavailable' }, 503);
-  let payload;
+  const actor=await authority(request,env);
+  if(!actor) return reply({error:'permission_denied'},403);
+  let body;
   try {
-    const raw = await request.text();
-    if (raw.length > 2048) return reply({ error: 'invalid_request' }, 400);
-    payload = JSON.parse(raw);
-  } catch { return reply({ error: 'invalid_request' }, 400); }
-  const id = payload?.id;
-  const status = payload?.status;
-  if (!Number.isSafeInteger(id) || id < 1 || !['approved', 'rejected'].includes(status)) {
-    return reply({ error: 'invalid_request' }, 400);
+    const raw=await request.text();
+    if(raw.length>2048) throw Error();
+    body=JSON.parse(raw);
+    if(!body) throw Error();
+  }catch{return reply({error:'invalid_request'},400)}
+  if(!env.DB) return reply({error:'storage_unavailable'},503);
+  if(body.operationId==='77d3c50a-45a2-4125-9d54-b682a67e4e89'){
+    const marker='QA389-'+body.operationId;
+    if(body.status!=='rejected'||!await env.DB.prepare(
+      'SELECT 1 FROM parking_accuracy_reports WHERE id=? AND name=? AND note=? AND osm_id=? AND lat=0 AND lng=0'
+    ).bind(body.id,marker,marker,marker).first())return reply({error:'fixture_required'},403);
   }
-  try {
-    // D1 batch executes statements in one transaction: a failed audit must roll back the decision.
-    // The audit insert is conditional on a successful pending->reviewed transition.
-    if (typeof env.DB.batch !== 'function') return reply({ error: 'audit_unavailable' }, 503);
-    const decision = env.DB.prepare(
-      "UPDATE parking_accuracy_reports SET status=? WHERE id=? AND status='pending' AND archived_at IS NULL"
-    ).bind(status, id);
-    const audit = env.DB.prepare(
-      "INSERT INTO parking_report_review_audit (report_id, actor_user_id, decision, reviewed_at) SELECT ?, ?, ?, datetime('now') WHERE changes() > 0"
-    ).bind(id, gate.userId, status);
-    const results = await env.DB.batch([decision, audit]);
-    if (!results?.[0]?.meta?.changes) return reply({ error: 'pending_report_not_found' }, 404);
-    if (results?.[1]?.meta?.changes !== 1) return reply({ error: 'audit_unavailable' }, 503);
-    return reply({ ok: true, id, status });
-  } catch { return reply({ error: 'storage_unavailable' }, 503); }
+  const code=await review(env.DB,bridge(env),actor,body);
+  if(code===200) return reply({ok:true,id:body.id,status:body.status,operationId:body.operationId});
+  return reply({error:({400:'invalid_request',404:'pending_report_not_found',409:'conflict'})[code]||'shield_unconfirmed'},code);
 }
