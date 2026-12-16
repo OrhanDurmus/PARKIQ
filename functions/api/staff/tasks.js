@@ -40,6 +40,9 @@ export async function onRequest(context) {
       if (!Number.isSafeInteger(offset) || offset < 0) return json({}, 400);
       let query;
       if (task === 'support') {
+        if(url.hostname==='staging-rotapark-unified.rotapark-staging.pages.dev' && context.waitUntil){
+          context.waitUntil(db.prepare('INSERT INTO rp_preview_retention_tick DEFAULT VALUES').run().catch(()=>console.error('preview_fixture_sweep_failed')));
+        }
         const archive = url.searchParams.get('archive') === '1';
         const topic = table === 'contact_support_requests' ? 't.topic' : "'Engel itirazı'";
         query = db.prepare(`SELECT t.id, ${topic} AS title, t.message, r.message AS answer

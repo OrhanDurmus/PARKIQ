@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS rp_preview_retention_tick(tick INTEGER PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS rp_qa_sweep AFTER INSERT ON rp_preview_retention_tick BEGIN
+DELETE FROM contact_support_requests WHERE status='reviewed' AND email='retention-qa@example.invalid' AND id GLOB 'qa-4240c4e-*' AND message='RP-QA-RETENTION' AND EXISTS (SELECT 1 FROM support_admin_replies r WHERE r.request_id=id AND r.message='RP-QA-CLOSED' AND r.replied_at BETWEEN 1000000000000 AND (unixepoch()-90*86400)*1000) AND NOT EXISTS(SELECT 1 FROM blocked_account_appeals x WHERE x.id=contact_support_requests.id);
+DELETE FROM blocked_account_appeals WHERE status='reviewed' AND email='retention-qa@example.invalid' AND id GLOB 'qa-4240c4e-*' AND message='RP-QA-RETENTION' AND EXISTS (SELECT 1 FROM support_admin_replies r WHERE r.request_id=id AND r.message='RP-QA-CLOSED' AND r.replied_at BETWEEN 1000000000000 AND (unixepoch()-180*86400)*1000) AND NOT EXISTS(SELECT 1 FROM contact_support_requests x WHERE x.id=blocked_account_appeals.id);
+DELETE FROM support_admin_replies WHERE request_id GLOB 'qa-4240c4e-*' AND message='RP-QA-CLOSED' AND NOT EXISTS(SELECT 1 FROM contact_support_requests WHERE id=request_id) AND NOT EXISTS(SELECT 1 FROM blocked_account_appeals WHERE id=request_id);
+DELETE FROM rp_preview_retention_tick WHERE tick=new.tick; END;
