@@ -37,8 +37,24 @@ export function watchFlash(identity,url,notify){
  async function resume(){
    if(active)return;
    const op=JSON.parse(sessionStorage.getItem(storage(identity)));
-   if(!op||url!==op.url||![admin,staff].includes(url)||!['POST','DELETE'].includes(op.method))return;
-   if(Date.now()-op.created>3600000){notify('Bekleyen duyuru için işlem durumunu kontrol edin.');return}
+   if(![admin,staff].includes(url))return;
+   if(!op||op.url!==url||Date.now()-op.created>3600000){
+     try{
+       const r=await staffFetch(identity,url,{method:'POST',headers:{'Content-Type':'application/json','X-Flash-Resume':'1'},body:'{}',signal:AbortSignal.timeout(25000)});
+       const data=await r.json();
+       if(data.idle){
+         if(op&&Date.now()-op.created>3600000)sessionStorage.removeItem(storage(identity));
+         return;
+       }
+       if(r.ok&&data.ok){
+         if(op?.id===data.operationId)sessionStorage.removeItem(storage(identity));
+         notify('Yarım kalan duyuru işlemi doğrulandı.');
+       }else if(r.status===503)notify('Duyuru doğrulaması bekliyor.');
+     }catch{}
+     return;
+   }
+   if(!['POST','DELETE'].includes(op.method))return;
+
    try{
      const r=await sendFlash(identity,url,op);
      notify(r.ok?'Bekleyen duyuru işlemi doğrulandı.':'Bekleyen duyuru doğrulanamadı.');

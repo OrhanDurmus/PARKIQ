@@ -55,7 +55,7 @@ export async function recoverFlash({kv,send,actor,id,body,remove=false,namespace
    let owned=false;
    const start=Date.now();
    try{
-     const a=await call('claim',intent);
+     const a=await call('claim',{...intent,scope:namespace?'isolated':'preview'});
      if(a.state==='completed'&&a.status===200)return {code:200,replayed:true};
      if(['conflict','cancelled','busy'].includes(a.state))return {code:409};
      if(a.state!=='claimed')throw Error('no lease');
@@ -84,16 +84,28 @@ export async function recoverFlash({kv,send,actor,id,body,remove=false,namespace
  return {code:503};
 }
 
+export function resumeArgs(saved){
+ const intent=saved.intent;
+ if(saved.state!=='pending'||intent?.scope!=='preview'||!uuid.test(saved.id))throw Error('invalid snapshot');
+ return {id:saved.id,remove:intent.remove===true,body:{message:intent.message,type:intent.type,
+   durationHours:intent.duration,editId:intent.edit}};
+}
+
 export async function flashWrite(context){
  const {request,env}=context;
  if(new URL(request.url).hostname!==preview||env.SUPABASE_URL?.replace(/\/$/,'')!=='https://dwlphvkcmvuroljxcdnq.supabase.co')
    return json({ok:false,error:'preview_required'},403);
  const grant=await checkStaffPermission(request,env,'announcements.publish');
  if(!grant.ok)return json({ok:false,error:grant.error},grant.status);
- const remove=request.method==='DELETE';
+ let remove=request.method==='DELETE';
  let body;
  try{body=remove?{}:await request.json()}catch{return json({ok:false},400)}
- const id=request.headers.get('Idempotency-Key');
+ let id=request.headers.get('Idempotency-Key');
+ if(request.headers.get('X-Flash-Resume')==='1'){
+   const saved=await bridge(env,'resume')('lookup',{actor:grant.userId});
+   if(saved.state==='idle')return json({ok:true,idle:true});
+   ({id,body,remove}=resumeArgs(saved));
+ }
  if(!env.ISPARK_SNAPSHOTS)return json({ok:false},503);
  const args={kv:env.ISPARK_SNAPSHOTS,send:bridge(env,'flash'),actor:grant.userId,id,body,remove};
  const result=await recoverFlash(args);

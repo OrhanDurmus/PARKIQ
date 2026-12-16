@@ -70,3 +70,18 @@ test('stale edit and invalid UUID fail without KV effects',async()=>{
  assert.equal((await f.run({body:{message:'a',editId:crypto.randomUUID(),durationHours:1}})).code,409);
  assert.equal(f.entries.size,2);
 });
+test('new session restores exact intent and UUID and rejects isolated work',async()=>{
+ const {resumeArgs}=await import('../functions/_lib/flash-recovery.mjs');
+ const f=fixture(),put=f.kv.put;
+ let saved;
+ f.kv.put=async(k,v)=>{if(k===key)throw Error();return put(k,v)};
+ const first=await f.run({attempts:1,send:(p,o)=>{
+  if(p==='claim')saved={state:'pending',intent:o.payload,id:o.operation_id};
+  return f.send(p,o);
+ }});
+ assert.equal(first.code,503);
+ f.kv.put=put;
+ assert.ok((await f.run(resumeArgs(saved))).recovered);
+ assert.equal(f.entries.get(key).id,saved.id);
+ assert.throws(()=>resumeArgs({...saved,intent:{...saved.intent,scope:'isolated'}}));
+});
