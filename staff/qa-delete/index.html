@@ -1,0 +1,5 @@
+<!doctype html><button disabled>Sentetik silme testi</button><pre></pre><script type="module">
+import {requireManagementSession,staffFetch} from '../session.mjs';
+const session=await requireManagementSession(['founder']),b=document.querySelector('button');
+b.disabled=false;b.onclick=async()=>{b.disabled=true;const r=await staffFetch(session,'/api/staff/qa-delete',{method:'POST',signal:AbortSignal.timeout(90000)});document.querySelector('pre').textContent=await r.text()};
+</script>
