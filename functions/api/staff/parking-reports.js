@@ -42,7 +42,16 @@ export async function onRequestPatch({ request, env }) {
       'SELECT 1 FROM parking_accuracy_reports WHERE id=? AND name=? AND note=? AND osm_id=? AND lat=0 AND lng=0'
     ).bind(body.id,marker,marker,marker).first())return reply({error:'fixture_required'},403);
   }
-  const code=await review(env.DB,bridge(env),actor,body);
+  let failure='shield_unconfirmed';
+  const send=bridge(env);
+  const code=await review(env.DB,async(phase,op)=>{
+    try{return await send(phase,op)}
+    catch(e){
+      if(phase==='admit') failure=e.message==='missing credential'?'bridge_unconfigured':
+        /^bridge_[0-9]{3}(_[A-Z0-9]+)?$/.test(e.message)?e.message:'bridge_unreachable';
+      throw e;
+    }
+  },actor,body);
   if(code===200) return reply({ok:true,id:body.id,status:body.status,operationId:body.operationId});
-  return reply({error:({400:'invalid_request',404:'pending_report_not_found',409:'conflict'})[code]||'shield_unconfirmed'},code);
+  return reply({error:({400:'invalid_request',404:'pending_report_not_found',409:'conflict'})[code]||failure},code);
 }

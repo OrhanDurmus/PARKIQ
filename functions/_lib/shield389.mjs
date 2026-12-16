@@ -12,7 +12,7 @@ export async function authority(request,env) {
 }
 
 export function bridge(env) {
-  const key=env.SUPABASE_SERVICE_ROLE_KEY;
+  const key=env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   return async (phase,operation)=>{
     if(!key) throw Error('missing credential');
     const headers={apikey:key,'Content-Type':'application/json',Prefer:'return=representation'};
@@ -21,7 +21,10 @@ export function bridge(env) {
       method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(6500),
       body:JSON.stringify({...operation,phase})
     });
-    if(!response.ok) throw Error('shield unavailable');
+    if(!response.ok) {
+      const code=(await response.json().catch(()=>null))?.code;
+      throw Error('bridge_'+response.status+(/^(PGRST[0-9]{3}|[A-Z0-9]{5})$/.test(code)?'_'+code:''));
+    }
     const rows=await response.json();
     if(rows.length!==1||!rows[0].result?.state) throw Error('no receipt');
     return rows[0].result;
