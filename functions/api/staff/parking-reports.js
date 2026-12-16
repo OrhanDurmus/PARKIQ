@@ -48,7 +48,12 @@ export async function onRequestPatch({ request, env }) {
     try{return await send(phase,op)}
     catch(e){
       if(phase==='admit') failure=e.message==='missing credential'?'bridge_unconfigured':
-        /^bridge_[0-9]{3}(_[A-Z0-9]+)?$/.test(e.message)?e.message:'bridge_unreachable';
+        /^bridge_[0-9]{3}(_[A-Z0-9]+)?$/.test(e.message)?e.message:
+        e.message==='invalid_config'?'bridge_config_invalid':
+        e.message==='no receipt'?'bridge_no_receipt':
+        e.name==='TimeoutError'?'bridge_timeout':
+        e.name==='SyntaxError'?'bridge_invalid_json':
+        e.name==='TypeError'?'bridge_transport':'bridge_unreachable';
       throw e;
     }
   },actor,body);
