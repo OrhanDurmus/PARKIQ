@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {protectedRead,d1Check} from '../ops/preview/protected-read.mjs';
+test('quarantine blocks stale, changed or unverified ledger and revoked sessions before delivering bytes',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec("create table rp_sync_v1(id,state,attempt,ok);insert into rp_sync_v1 values(1,'verified',99999,100);create table rp_preview_erasure_log(receipt,digest,finished)");
+ const receipt=crypto.randomUUID(),digest='a'.repeat(64);
+ db.prepare('insert into rp_preview_erasure_log values(?,?,99)').run(receipt,digest);
+ const checkpoint=d1Check({prepare:q=>({all:()=>({results:db.prepare(q).all()})})},[{receipt,digest}]);
+ let n=0;const args={checkpoint,clock:()=>101000,verifySession:async()=>({id:'keep',sessionId:'current'}),readPrivate:async()=>{n++;return Uint8Array.of(71)}};
+ const deny=async o=>{const res=await protectedRead({...args,...o});assert.ok(res.status>=400);assert.equal((await res.arrayBuffer()).byteLength,0)};
+ await deny({clock:()=>340001});await deny({verifySession:()=>null});
+ db.exec("update rp_sync_v1 set state='closed'");await deny({});
+ db.exec("update rp_sync_v1 set state='verified';update rp_preview_erasure_log set finished=null");await deny({});
+ db.exec("update rp_preview_erasure_log set finished=99,digest='unexpected'");await deny({});
+ assert.equal(n,0);
+ db.prepare('update rp_preview_erasure_log set digest=?').run(digest);
+ let i=0;await deny({verifySession:()=>i++?null:args.verifySession()});
+ const ok=await protectedRead(args);assert.equal(ok.status,200);assert.match(ok.headers.get('Cache-Control'),/no-store/);
+ await deny({readPrivate:()=>{db.exec("delete from rp_preview_erasure_log");return Uint8Array.of(71)}});
+});
