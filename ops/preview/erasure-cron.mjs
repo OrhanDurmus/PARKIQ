@@ -15,8 +15,8 @@ export default {
  const lock=await q("UPDATE rp_sync_v1 SET attempt=?,state='closed' WHERE id=1 AND (attempt IS NULL OR attempt<?) RETURNING id",epoch,epoch).first();
  if(!lock)return;
  const snapshot=async()=>{
- const r=await fetch('https://dwlphvkcmvuroljxcdnq.supabase.co/rest/v1/rpc/rp_preview_sync_snapshot',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{apikey:'sb_publishable_444xF45TO5xQ9yLcJ-mLHA_ePDuMcyd','content-type':'application/json','x-rp-proof':config.token},body:'{}'});
- if(!r.ok)throw Error('offline');const a=await r.json();if(!Array.isArray(a)||!a.length||a.length>500)throw Error('scope');return a;
+ const r=await fetch('https://dwlphvkcmvuroljxcdnq.supabase.co/rest/v1/rpc/rp_preview_sync_snapshot',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{apikey:'sb_publishable_444xF45TO5xQ9yLcJ-mLHA_ePDuMcyd','content-type':'application/json','x-rp-proof':config.token},body:'{}'});
+ if(!r.ok)throw Error('offline '+r.status);const a=await r.json();if(!Array.isArray(a)||!a.length||a.length>500)throw Error('scope');return a;
  };
  const a=await snapshot(),m=new Map(a.map(x=>[x.r,x]));if(m.size!==a.length)throw Error('duplicate');
  const rows=async()=> (await q('SELECT receipt,digest,finished FROM rp_preview_erasure_log LIMIT 501').all()).results;

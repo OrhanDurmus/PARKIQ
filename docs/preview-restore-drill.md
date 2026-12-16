@@ -20,3 +20,15 @@ Kaynaklar
 - https://supabase.com/docs/guides/platform/clone-project
 - https://supabase.com/docs/guides/platform/backups
 - https://developers.cloudflare.com/workers/configuration/cron-triggers/
+
+## Preview zamanlayıcısı
+
+Cloudflare Workers Free hesabında rotapark-preview-erasure-sync adlı Worker, DB bağlantısı ile yalnız rotapark-preview-db üzerinde iki dakikada bir çalışır. Dış HTTP isteklerine 404 döner. Kimlik doğrulama malzemesi otomatik oluşturulur. D1 erişimi olan yöneticiler bu nedenle yetkili kabul edilmelidir. Anahtarı günlük veya depoya koymayın. sync-snapshot.sql içindeki VERIFIER bir yer tutucudur. Preview kurulumunda yalnız doğrulama özeti kullanıldı. Şablon olduğu gibi uygulanırsa erişim kapanır.
+
+Her tur başında durum closed yapılır. Worker iki ayrı Supabase okuması arasındaki değişiklikleri denetler. D1’de eksik satırı onarır, Supabase’de kanıt eksikse veri silmez. Kontrollü hata için bir sonraki tur beklenir. Bir tur 500 kanıtla sınırlandırılmıştır. Boş kaynak ve kapasite aşımı güvenli biçimde reddedilir. D1 durum kaydı eskiyse tek başına verified değeri yeterli değildir. Zamanlayıcı durduğunda ok alanının yaşı ve son girişim ayrıca denetlenmelidir.
+
+16 Aralık 2026, Türkiye saati ile ilk iki eşitleme girişimi 10.34 ve 10.36 sırasında Cloudflare yönlendirme uyumsuzluğunda kapalı kaldı. 802f737a sürümünde HTTP yönlendirmesi izlenmez. Yerelde 302 ve 503 yanıtları reddedildi. Yönetilen Preview’da eksik ve yanlış kimlik bilgileri Supabase tarafından reddedildi. 10.38.42 tetiklemesi 10.38.45’te doğrulandı. Sentetik prova kaydı D1’e yazıldı, tekrar denemede tek satır kaldı.
+
+10.40.42 tarihinde Supabase tarafındaki yalnızca prova için üretilen satır kaldırılınca durum closed oldu. D1'de iki kayıt korundu, son başarılı zaman değişmedi. Prova satırı D1'den de kaldırıldı. Takip eden tur 10.42.42'de başladı ve 10.42.44’te verified oldu. Önceki tek imha kanıtı ve eşleşen geri dönüş özeti korundu. Yeni sentetik kayıt sayısı iki depoda sıfır. Oluşturulan test verisi herhangi bir gerçek hesaba bağlı değildi.
+
+Worker tarafından bildirilen closed durumu yalnızca eşitleme sonucudur. Bu durum çalışan Preview hizmetinde global oturum veya veri erişimi engeli değildir. Tam açılış engeli sadece kapalı yerel kümede doğrulandı. Yönetilen tam geri yükleme, depolama servisi ve Auth servisleri için ayrı kanıt gerekir. Gerçek kullanıcılara açılış uygun değil.

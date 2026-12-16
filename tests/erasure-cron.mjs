@@ -14,13 +14,13 @@ test('scheduled sync: loss, retries, duplicate, mismatch, partial commit, stale 
  const state=()=>db.prepare('select state from rp_sync_v1').get().state;
  const count=()=>db.prepare('select count(*) n from rp_preview_erasure_log').get().n;
  t.mock.method(globalThis,'fetch',async(url,init)=>{
- assert.ok(init.headers['x-rp-proof']);calls++;
- if(!source)return new Response(null,{status:503});
+ assert.equal(init.redirect,'manual');assert.ok(init.headers['x-rp-proof']);calls++;
+ if(source==='redirect')return new Response(null,{status:302});if(!source)return new Response(null,{status:503});
  return Response.json(change&&calls%2===0?[x]:source);
  });
  await run();assert.equal(state(),'enroll');
  await assert.rejects(run(),/scope/);
- source=null;await assert.rejects(run(),/offline/);assert.equal(state(),'closed');
+ source='redirect';await assert.rejects(run(),/offline 302/);source=null;await assert.rejects(run(),/offline 503/);assert.equal(state(),'closed');
  source=[x];fail=true;await assert.rejects(run(),/D1 down/);assert.equal(count(),0);
  fail=false;await run();assert.equal(count(),1);assert.equal(state(),'verified');
  await run();assert.equal(count(),1);
