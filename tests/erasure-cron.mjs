@@ -1,0 +1,36 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import worker from '../ops/preview/erasure-cron.mjs';
+test('scheduled sync: loss, retries, duplicate, mismatch, partial commit, stale event',async t=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(readFileSync(new URL('../ops/preview/erasure-log.sql',import.meta.url),'utf8'));
+ let fail=false;
+ const DB={prepare(sql){let a=[];const st=db.prepare(sql);return {bind(...args){a=args;return this},run:()=>st.run(...a),first:()=>st.get(...a),all:()=>({results:st.all(...a)})}},batch(list){if(fail)throw Error('D1 down');db.exec('begin');try{list.forEach(x=>x.run());db.exec('commit')}catch(e){db.exec('rollback');throw e}}};
+ const x={r:crypto.randomUUID(),t:1700000000,d:'a'.repeat(64)},y={...x,r:crypto.randomUUID(),d:'b'.repeat(64)};
+ let clock=0,source=[],calls=0,change=false;
+ const run=(scheduledTime=++clock)=>worker.scheduled({scheduledTime},{DB});
+ const state=()=>db.prepare('select state from rp_sync_v1').get().state;
+ const count=()=>db.prepare('select count(*) n from rp_preview_erasure_log').get().n;
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+ assert.ok(init.headers['x-rp-proof']);calls++;
+ if(!source)return new Response(null,{status:503});
+ return Response.json(change&&calls%2===0?[x]:source);
+ });
+ await run();assert.equal(state(),'enroll');
+ await assert.rejects(run(),/scope/);
+ source=null;await assert.rejects(run(),/offline/);assert.equal(state(),'closed');
+ source=[x];fail=true;await assert.rejects(run(),/D1 down/);assert.equal(count(),0);
+ fail=false;await run();assert.equal(count(),1);assert.equal(state(),'verified');
+ await run();assert.equal(count(),1);
+ source=[x,x];await assert.rejects(run(),/duplicate/);
+ source=[y];await assert.rejects(run(),/divergent/);assert.equal(count(),1);
+ source=[{...x,d:y.d}];await assert.rejects(run(),/divergent/);
+ source=[x,y];calls=0;change=true;await assert.rejects(run(),/changed/);assert.equal(state(),'closed');
+ change=false;await run();assert.equal(count(),2);assert.equal(state(),'verified');
+ db.exec('update rp_preview_erasure_log set finished=null');
+ await run();assert.equal(db.prepare('select count(finished) n from rp_preview_erasure_log').get().n,2);
+ source=null;await run(1);assert.equal(state(),'verified');
+ assert.equal(worker.fetch().status,404);
+});
