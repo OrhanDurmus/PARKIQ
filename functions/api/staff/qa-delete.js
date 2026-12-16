@@ -2,7 +2,7 @@ import {verifiedAdmin} from '../../_lib/admin-access.mjs';
 import {base,host,call,reply,onRequestPost as erase} from '../account-deletion.js';
 export async function onRequestPost({request,env}){
  const url=new URL(request.url);
- if(url.hostname!==host||env.SUPABASE_URL!==base||!await verifiedAdmin(request,env))return reply({},403);
+ if(url.hostname!==host||env.SUPABASE_URL?.replace(/\/$/,'')!==base||!await verifiedAdmin(request,env))return reply({error:'founder_required'},403);
  let step='create',id,keys=[];
  try{
  const password=crypto.randomUUID()+crypto.randomUUID();
