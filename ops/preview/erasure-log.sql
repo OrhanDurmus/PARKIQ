@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS rp_preview_erasure_log (receipt TEXT PRIMARY KEY NOT NULL, digest TEXT UNIQUE CHECK(length(digest)=64 AND digest NOT GLOB '*[^0-9a-f]*'), started INTEGER NOT NULL DEFAULT(unixepoch()), finished INTEGER, CHECK(finished IS NULL OR finished>=started), CHECK(digest IS NOT NULL OR finished IS NOT NULL));

@@ -1,3 +1,4 @@
+import {reserveErasure,reconcilePending} from '../_lib/erasure-log.mjs';
 export const base='https://dwlphvkcmvuroljxcdnq.supabase.co';
 export const host='staging-rotapark-unified.rotapark-staging.pages.dev';
 export const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -22,6 +23,7 @@ export async function onRequestPost({request,env}){
  if(!uid||user.email!=='qa-delete-'+uid+'@example.invalid'||user.app_metadata?.rp_fixture!=='delete-preview-v1')return reply({error:'preview_only'},403);
  const ticket=await call(env,'/rest/v1/rpc/rotapark_request_account_deletion',{},token);
  if(!ticket)throw Error();
+ await reconcilePending(env.DB,args=>call(env,'/rest/v1/rpc/rp_preview_erasure_state',args));
  const kv=env.ISPARK_SNAPSHOTS;
  if(await kv.get('community:user:blocked:'+uid)!==null)throw Error('review');
  const keys=new Set(['community:user:seen:'+uid]);
@@ -44,7 +46,9 @@ export async function onRequestPost({request,env}){
  }
  if((await kv.list({prefix,limit:1})).keys.length)throw Error('pending KV');
  if(await call(env,'/rest/v1/rpc/rotapark_confirm_kv_erasure',{subject:uid,ticket})!==true)throw Error('no proof');
+ const complete=await reserveErasure(env.DB,uid,ticket);
  const ok=await call(env,'/rest/v1/rpc/rotapark_finish_account_deletion',{subject:uid,ticket});
+ if(ok===true)await complete();
  return reply({ok:ok===true},ok===true?200:503);
  }catch(e){return reply({ok:false},['401','403'].includes(e.message)?403:503)}
 }
