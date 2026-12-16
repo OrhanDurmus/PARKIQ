@@ -1,11 +1,12 @@
 import { checkStaffPermission } from '../../_lib/staff-permissions.mjs';
-import { publishFlashMessage } from '../../_lib/flash-message.mjs';
+import { flashWrite } from '../../_lib/flash-recovery.mjs';
 
 const json = (body, status = 200) => Response.json(body, {status, headers: {'Cache-Control':'no-store'}});
 const sources = new Map([['contact','contact_support_requests'], ['appeal','blocked_account_appeals']]);
 const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 
-export async function onRequest({request, env}) {
+export async function onRequest(context) {
+  const {request, env}=context;
   const url = new URL(request.url);
   const task = url.searchParams.get('task');
   const read = request.method === 'GET';
@@ -19,10 +20,13 @@ export async function onRequest({request, env}) {
     const gate = await checkStaffPermission(request, env, key);
     return gate.ok ? null : json({error:gate.error}, gate.status);
   };
+  if(task==='announce'){
+    try{return await flashWrite(context)}catch{return json({error:'unavailable'},503)}
+  }
   const denied = await check(permission);
   if (denied) return denied;
   try {
-    if (task === 'announce') return await publishFlashMessage(request, env);
+
     const db = env.DB;
     if (!db) return json({}, 503);
     if (task === 'support' && !read) {

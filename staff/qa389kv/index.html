@@ -1,0 +1,19 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Preview KV kurtarma</title>
+<body style="background:#111;color:white;font:18px system-ui;padding:4vw">
+<h1>Preview • KV kurtarma</h1><button id="run" disabled>Kesinti testi</button> <button id="clean" disabled>Test anahtarlarını temizle</button><pre style="white-space:pre-wrap"></pre>
+<script type="module">
+import {requireManagementSession,staffFetch} from '../session.mjs';
+const log=document.querySelector('pre');
+const identity=await requireManagementSession(['founder']);
+const buttons=document.querySelectorAll('button');
+for(const b of buttons){
+ b.disabled=false;b.onclick=async()=>{
+ buttons.forEach(x=>x.disabled=true);
+ try{
+  const r=await staffFetch(identity,'/api/staff/qa389kv?action='+b.id,{method:'POST',signal:AbortSignal.timeout(90000)});
+  log.textContent+=r.status+' '+JSON.stringify(await r.json())+'\n';
+ }catch(e){log.textContent+=e.message}
+ finally{buttons.forEach(x=>x.disabled=false)}
+ };
+}
+</script></body></html>

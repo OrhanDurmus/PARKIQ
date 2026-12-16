@@ -1,3 +1,4 @@
+import {sendFlash,watchFlash} from '../flash-write.mjs';
 import { requireManagementSession, managementToken, staffFetch, watchAccount, managementMemberAction } from "../session.mjs";
 
 const tasks = new Map([
@@ -151,7 +152,7 @@ function renderAction() {
   const label=announce?'Duyuruyu yayınla':block?'Üyeyi engelle':'Rol değişikliğini kaydet';
   const {node,submit}=form(panel,label,async()=>{
     if (announce) {
-      ensure(await api('/api/staff/tasks?task=announce',{message:message.value,type:type.value,durationHours:Number(duration.value)}));
+      ensure(await sendFlash(identity,'/api/staff/tasks?task=announce',{method:'POST',body:JSON.stringify({message:message.value,type:type.value,durationHours:Number(duration.value)})}));
     } else {
       await token();
       const {error}=await managementMemberAction(client,'member_task',{
@@ -193,5 +194,6 @@ await execute(async()=>{
   if (!await allowed(permission)) throw Error('Bu göreve erişim yetkiniz yok.');
   if (task==='parking' || task==='support') await renderList();
   else renderAction();
+  if(task==='announce')watchFlash(identity,'/api/staff/tasks?task=announce',text=>{status.textContent=text});
   panel.hidden=false;
 });

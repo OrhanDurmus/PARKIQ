@@ -1,5 +1,6 @@
+import {flashWrite} from '../../_lib/flash-recovery.mjs';
 import { verifiedAdmin } from '../../_lib/admin-access.mjs';
-import { key, historyPrefix, archive, json, publishFlashMessage } from '../../_lib/flash-message.mjs';
+import { key, historyPrefix, json } from '../../_lib/flash-message.mjs';
 
 const unauthorized = () => json({ ok: false, error: 'admin_authorization_required' }, 403);
 const unavailable = () => json({ ok: false, error: 'storage_unavailable' }, 503);
@@ -44,25 +45,8 @@ export async function onRequestGet({ request, env }) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
-  if (!await verifiedAdmin(request, env)) return unauthorized();
-  try {
-    return await publishFlashMessage(request, env);
-  } catch {
-    return unavailable();
-  }
+export async function onRequestPost(context) {
+  if (!await verifiedAdmin(context.request, context.env)) return unauthorized();
+  try { return await flashWrite(context); } catch { return unavailable(); }
 }
-
-export async function onRequestDelete({ request, env }) {
-  if (!await verifiedAdmin(request, env)) return unauthorized();
-  const kv = env.ISPARK_SNAPSHOTS;
-  if (!kv?.get || !kv?.delete) return unavailable();
-  try {
-    const current = await kv.get(key, 'json');
-    if (current) await archive(kv, { ...current, removedAt: Date.now(), removalReason: 'admin_removed' });
-    await kv.delete(key);
-    return json({ ok: true });
-  } catch {
-    return unavailable();
-  }
-}
+export const onRequestDelete=onRequestPost;

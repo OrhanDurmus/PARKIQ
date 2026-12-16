@@ -11,14 +11,14 @@ export async function authority(request,env) {
   return gate.ok && gate.userId===founder.userId ? founder.userId : null;
 }
 
-export function bridge(env) {
+export function bridge(env,kind='parking') {
   const key=env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   return async (phase,operation)=>{
     if(!key) throw Error('missing credential');
     if(!/^[A-Za-z0-9._-]+$/.test(key)) throw Error('invalid_config');
     const headers={apikey:key,'Content-Type':'application/json',Prefer:'return=representation'};
     if(!key.startsWith('sb_secret_')) headers.Authorization='Bearer '+key;
-    const response=await fetch(project+'/rest/v1/rp_preview_parking_389?select=result',{
+    const response=await fetch(project+(kind==='flash'?'/rest/v1/rp_preview_flash_389?select=result':'/rest/v1/rp_preview_parking_389?select=result'),{
       method:'POST',headers,redirect:'manual',signal:AbortSignal.timeout(6500),
       body:JSON.stringify({...operation,phase})
     });
