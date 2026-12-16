@@ -50,3 +50,13 @@ test('receipt failure rolls back both effects',async()=>{
  assert.equal(f.sql.prepare('select status from parking_accuracy_reports').get().status,'pending');
 });
 test('missing report returns recorded 404',async()=>assert.equal(await fixture().run({id:2}),404));
+test('bridge sends only to preview and rejects redirects',async t=>{
+ const op={operation_id:crypto.randomUUID(),actor:crypto.randomUUID(),fingerprint:'a'.repeat(64)};
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(new URL(url).origin,'https://dwlphvkcmvuroljxcdnq.supabase.co');
+  assert.equal(init.redirect,'manual');
+  assert.deepEqual(JSON.parse(init.body),{...op,phase:'admit'});
+  return new Response(null,{status:302});
+ });
+ await assert.rejects(bridge({SUPABASE_SERVICE_ROLE_KEY:'sb_secret_fixture'})('admit',op),/bridge_302/);
+});

@@ -36,12 +36,6 @@ export async function onRequestPatch({ request, env }) {
     if(!body) throw Error();
   }catch{return reply({error:'invalid_request'},400)}
   if(!env.DB) return reply({error:'storage_unavailable'},503);
-  if(body.operationId==='77d3c50a-45a2-4125-9d54-b682a67e4e89'){
-    const marker='QA389-'+body.operationId;
-    if(body.status!=='rejected'||!await env.DB.prepare(
-      'SELECT 1 FROM parking_accuracy_reports WHERE id=? AND name=? AND note=? AND osm_id=? AND lat=0 AND lng=0'
-    ).bind(body.id,marker,marker,marker).first())return reply({error:'fixture_required'},403);
-  }
   let failure='shield_unconfirmed';
   const send=bridge(env);
   const code=await review(env.DB,async(phase,op)=>{
