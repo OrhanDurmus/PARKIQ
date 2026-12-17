@@ -23,7 +23,9 @@
 
 | Kaynak | Karar | Silmeden önce gereken |
 | --- | --- | --- |
-| Codespaces | Envanter erişimi doğrulanamadı; %90 kullanıcı tarafından bildirildi | Ad, son kullanım, mevcut repo/dal, açık değişiklik veya dışarı alınmamış yedek/derleme, durdurulmuş durum. Envanter için Codespace başlatmayın. |
+| PARKIQ Codespace | **Koru:** 12,43 GB, son kullanım 10 gün önce; GitHub kaydedilmemiş değişiklik gösteriyor | Değişiklikleri ve yerel çıktıları yedeklemeden silmeyin veya yeniden oluşturmayın. |
+| ROTAPARK-SHIELD-BACKUP Codespace | İlk inceleme adayı: 12,29 GB, son kullanım 11 gün önce; GitHub “No changes” gösteriyor | Henüz yerel izlenmeyen/ignore edilen çıktılar ve gönderilmemiş commit'ler doğrulanmadı. Codespace ile yedek depo farklı varlıklardır, depo korunur. |
+| CADIR-OUTLET Codespace | Bu projenin dışında; GitHub kaydedilmemiş değişiklik gösteriyor | Dokunulmadı. |
 | `ci/android-debug-build` | İnceleme adayı: başlangıç staging ile karşılaştırmada 0 özgün / 615 geride; açık PR'da veya güncel iş akışında referans yok | Eski dağıtım, yerel kopya/çıktı ve Codespaces bağını kontrol edin. Bu liste silme yetkisi değildir. |
 | Android bundle guard, doluluk, iOS ve SHIELD dalları | Koru | Açık PR veya ayrı iş/kanıt var; toplu yaş bazlı silme yok. |
 | `rotapark-fcm-test-apk` | Geçmiş APK deposu, yalnız incele | Benzersiz veya kabul edilmiş APK/kanıt var mı, sürüm ve SHA eşleşir mi? Kaynak deposu ve Android kurtarma arşivini koru. |
