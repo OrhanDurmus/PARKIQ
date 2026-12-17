@@ -33,10 +33,10 @@ export async function verifyPreviewErasure(env,{fetcher=fetch,clock=Date.now}={}
  const initial=await current();
  if(!trustedCheckpoint(initial,clock()))return false;
  const upstream=await fetcher(project+'/rest/v1/rpc/rp_preview_sync_snapshot',{
-  method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3500),
-  headers:{apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json','x-rp-proof':initial.token},body:'{}'
+  method:'POST',redirect:'error',signal:AbortSignal.timeout(3500),
+  headers:{apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json','Cache-Control':'no-store, no-cache, max-age=0','x-rp-proof':initial.token},body:'{}'
  });
- if(!upstream.ok)return false;
+ if(!upstream.ok||Number(upstream.headers.get('Age')||'0')!==0||/^(HIT|STALE|UPDATING)$/i.test(upstream.headers.get('CF-Cache-Status')||''))return false;
  const proof=await upstream.json();
  if(!Array.isArray(proof)||proof.length<1||proof.length>limit)return false;
  const expected=new Map();
