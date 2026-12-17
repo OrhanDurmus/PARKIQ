@@ -1,0 +1,5 @@
+# Yedi günlük sonuçlandırma • Preview adayı
+
+17 Aralık: Canlı Supabase `cron.job` içinde `rp-preview-audit-fixtures` ve `rp-preview-retention` etkin; ikisi de saklama süpürmesi, hesap silme yürütücüsü değil. Var olan Cloudflare cron da imha kanıtını eşitliyor, talep sonuçlandırmıyor. Mevcut SQL silme RPC’si son 10 dakikada doğrulanmış ve halen mevcut oturum + KV kanıtı istiyor. Takip ekranında hedef tarihin görünmesi yürütücü kanıtı değildir.
+
+`seven-day-finalization.mjs` ayrı, varsayılanı salt okunur adaydır; hiçbir canlı zamanlayıcı bu dosyayı çağırmaz. İlk doğrulanmış başvuru + 604800000 ms, süre sonundan önce işleme uygun, sınır ve sonrası gecikmiş. Yeniden doğrulama süreyi uzatmaz. Canlıya bağlamadan önce: doğrulanmış ve iptal edilebilir kalıcı yetki kaydı (oturum taklidi yapılmaz), işlem öncesi atomik lease/kimlik ve kapsam kilidi, tekrar/uzlaştırma sözleşmesi, korunacak kayıtlar ve D1/KV/Auth/oturum/bağımlılık imha kanıtı, sentetik saat ilerletme ve gerçek Preview ayrı kabulü. Gerçek hesapları aday seçmez. 7 günlük garanti veya canlı otomatik silme **doğrulanmadı**.
