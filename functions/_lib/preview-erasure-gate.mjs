@@ -36,7 +36,7 @@ export async function verifyPreviewErasure(env,{fetcher=fetch,clock=Date.now, no
  if(!trustedCheckpoint(initial,clock()))return false;
  note('witness_fetch');
  const upstream=await fetcher(project+'/rest/v1/rpc/rp_preview_sync_snapshot',{
-  method:'POST',redirect:'error',signal:AbortSignal.timeout(3500),
+  method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
   headers:{apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json','Cache-Control':'no-store, no-cache, max-age=0','x-rp-proof':initial.token},body:'{}'
  });
  note('witness_http_'+upstream.status);
