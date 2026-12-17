@@ -75,7 +75,7 @@ export async function guardPreviewRequest({request,env,next},options){
  let stage;
  if(requiresErasureProof(request)&&!await verifyPreviewErasure(env,{...options,note:s=>{stage=s}})){
   const response=gateClosed();
-  if(new URL(request.url).pathname==='/api/deletion-request')response.headers.set('X-RP-Preview-Diagnostic',stage||'unavailable');
+  if(new URL(request.url).pathname==='/api/deletion-request')return Response.json({error:'preview_erasure_unverified',stage},{status:503,headers:response.headers});
   return response;
  }
  return next();
