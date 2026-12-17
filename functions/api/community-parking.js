@@ -29,6 +29,7 @@ export async function onRequestPost({request,env,context}){
  const lat=Number(data.lat),lng=Number(data.lng),note=String(data.note||'').trim(),address=String(data.address||'').trim(),ownerToken=data.ownerToken,displayName=String(data.displayName||'').trim();
  if(!tokenValid(ownerToken)||!validCoord(lat,lng)||note.length>160||address.length>200||displayName.length>32||/[<>\x00-\x1f\x7f]/.test(displayName)||!['space','no_space'].includes(data.type))return json({ok:false,error:'invalid_report'},400);
  const user=await authenticatedUser(request,env);if(!user)return json({ok:false,error:'login_required'},401);
+ if(user.app_metadata?.rp_schedule_fixture==='rp8-v1')return json({ok:false,error:'scheduled_fixture'},403);
  if(await kv.get('community:user:blocked:'+user.id))return json({ok:false,error:'account_blocked'},403);
  try{const base=String(env.SUPABASE_URL||'').replace(/\/$/,'');const anon=String(env.SUPABASE_ANON_KEY||'');const auth=request.headers.get('Authorization');const status=await fetch(base+'/rest/v1/rpc/rotapark_member_blocked',{method:'POST',headers:{apikey:anon,Authorization:auth,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(6000)});if(!status.ok)return json({ok:false,error:'account_status_unavailable'},503);if(await status.json()===true)return json({ok:false,error:'account_blocked'},403)}catch{return json({ok:false,error:'account_status_unavailable'},503)}
  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
@@ -66,6 +67,7 @@ export async function onRequestDelete({request,env}){
  if(!/^[0-9a-f-]{36}$/i.test(id))return json({ok:false,error:'invalid_request'},400);
  try{const point=await kv.get(keyPrefix+id,'json');if(!point)return json({ok:false,error:'not_found'},404);
   const user=await authenticatedUser(request,env);
+  if(user?.app_metadata?.rp_schedule_fixture==='rp8-v1')return json({ok:false,error:'scheduled_fixture'},403);
   const accountOwner=!!(point.ownerId&&user?.id===point.ownerId);
   const legacyOwner=!point.ownerId&&tokenValid(ownerToken)&&point.ownerTokenHash===await tokenHash(ownerToken);
   if(!accountOwner&&!legacyOwner)return json({ok:false,error:'forbidden'},403);

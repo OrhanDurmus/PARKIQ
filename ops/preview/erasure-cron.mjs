@@ -1,6 +1,11 @@
+import { verifyPreviewErasure } from '../../functions/_lib/preview-erasure-gate.mjs';
+import { reserveErasure } from '../../functions/_lib/erasure-log.mjs';
+import { eraseCommunityFixture } from '../../functions/_lib/erase-community-fixture.mjs';
+import { runPreviewScheduledErasure } from './scheduled-erasure-adapter.mjs';
 export default {
  fetch(){return new Response(null,{status:404})},
- async scheduled(event,{DB}){
+ async scheduled(event,env){
+ const {DB}=env;
  const q=(s,...a)=>a.length?DB.prepare(s).bind(...a):DB.prepare(s);
  await q('SELECT receipt FROM rp_preview_erasure_log LIMIT 1').first();
  await q('CREATE TABLE IF NOT EXISTS rp_sync_v1(id INTEGER PRIMARY KEY CHECK(id=1),token TEXT,verifier TEXT,attempt INTEGER,ok INTEGER,state TEXT)').run();
@@ -10,6 +15,20 @@ export default {
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
  const verifier=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
  await q("INSERT OR IGNORE INTO rp_sync_v1(id,token,verifier,state) VALUES(1,?,?,'enroll')",token,verifier).run();return;
+ }
+ if(env.ISPARK_SNAPSHOTS){
+  try{
+   const SUPABASE_URL='https://dwlphvkcmvuroljxcdnq.supabase.co', SUPABASE_ANON_KEY='sb_publishable_444xF45TO5xQ9yLcJ-mLHA_ePDuMcyd';
+   const rpc=async(name,body)=>{
+    const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
+    headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json','Cache-Control':'no-store','x-rp-proof':config.token},body:JSON.stringify(body)});
+    if(!r.ok)throw Error('finalizer rpc');
+    return r.json();
+   };
+   const result=await runPreviewScheduledErasure({DB,KV:env.ISPARK_SNAPSHOTS,rpc,
+    canStart:()=>verifyPreviewErasure({DB,SUPABASE_URL,SUPABASE_ANON_KEY}),reserve:reserveErasure,erase:eraseCommunityFixture});
+   if(result!=='idle')console.info('rp8 finalizer',result);
+  }catch{console.warn('rp8 finalizer pending');}
  }
  const epoch=event.scheduledTime;
  const lock=await q("UPDATE rp_sync_v1 SET attempt=?,state='closed' WHERE id=1 AND (attempt IS NULL OR attempt<?) RETURNING id",epoch,epoch).first();
