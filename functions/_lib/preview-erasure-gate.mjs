@@ -25,7 +25,7 @@ function trustedCheckpoint(row,now){
  typeof row.token==='string'&&/^[a-f0-9-]{72}$/.test(row.token);
 }
 const signature=row=>[row.attempt,row.ok,row.state,row.token].join('|');
-export async function verifyPreviewErasure(env,{fetcher=fetch,clock=Date.now, note=()=>{}}={}){
+export async function verifyPreviewErasure(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now, note=()=>{}}={}){
  try{
  note('binding');
  if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==project||!env.SUPABASE_ANON_KEY||!env.DB?.withSession)return false;
@@ -66,7 +66,7 @@ export async function verifyPreviewErasure(env,{fetcher=fetch,clock=Date.now, no
   expected.delete(row.receipt);
  }
  return expected.size===0;
- }catch{return false;}
+ }catch(e){note(e?.name==='TimeoutError'?'timeout':e?.name==='TypeError'?'transport_type_error':'runtime_error');return false;}
 }
 export function gateClosed(){
  return Response.json({ok:false,error:'preview_erasure_unverified'},{status:503,headers:{'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Retry-After':'120'}});
