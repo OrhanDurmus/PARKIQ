@@ -15,7 +15,7 @@ function setup(){
  f.env={SUPABASE_URL:'https://dwlphvkcmvuroljxcdnq.supabase.co/',SUPABASE_ANON_KEY:'fake-public',DB:{
   withSession(mode){assert.equal(mode,'first-primary');return {prepare:q=>({first:()=>db.prepare(q).get(),all:()=>db.prepare(q).all()}),batch:async a=>a.map(x=>({results:x.all()}))};}
  }};
- f.fetcher=async(url,init)=>{f.reads++;assert.match(url,/^https:\/\/dwlphvkcmvuroljxcdnq\.supabase\.co\/rest\/v1\/rpc\/rp_preview_sync_snapshot$/);assert.equal(init.redirect,'error');assert.equal(init.headers['x-rp-proof'],key);return Response.json(source)};
+ f.fetcher=async(url,init)=>{f.reads++;assert.match(url,/^https:\/\/dwlphvkcmvuroljxcdnq\.supabase\.co\/rest\/v1\/rpc\/rp_preview_sync_snapshot$/);assert.equal(init.redirect,'manual');assert.equal(init.headers['x-rp-proof'],key);return Response.json(source)};
  f.run=(request=req())=>guardPreviewRequest({request,env:f.env,next:()=>{f.calls++;return new Response('protected')}},{fetcher:f.fetcher,clock:()=>now});
  return f;
 }
@@ -36,6 +36,8 @@ for(const [name,alter] of [
  ['empty manifest',f=>f.source.pop()],
  ['bad shape manifest',f=>f.source[0].t='bad'],
  ['replayed/duplicate source proof',f=>f.source.push({...f.source[0]})],
+ ['cached witness',f=>f.fetcher=async()=>Response.json(f.source,{headers:{Age:'5'}})],
+ ['redirected witness',f=>f.fetcher=async()=>Response.redirect('https://example.invalid',302)],
  ['upstream unavailable',f=>f.fetcher=async()=>new Response('',{status:503})],
  ['upstream aborted',f=>f.fetcher=async()=>{throw new DOMException('abort','TimeoutError')}],
  ['state changed during read',f=>{const old=f.fetcher;f.fetcher=async(...args)=>{const out=await old(...args);f.db.exec("UPDATE rp_sync_v1 SET state='closed'");return out;};}]

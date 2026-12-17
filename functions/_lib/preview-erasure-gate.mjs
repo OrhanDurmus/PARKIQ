@@ -25,23 +25,18 @@ function trustedCheckpoint(row,now){
  typeof row.token==='string'&&/^[a-f0-9-]{72}$/.test(row.token);
 }
 const signature=row=>[row.attempt,row.ok,row.state,row.token].join('|');
-export async function verifyPreviewErasure(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now, note=()=>{}}={}){
+export async function verifyPreviewErasure(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now}={}){
  try{
- note('binding');
  if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==project||!env.SUPABASE_ANON_KEY||!env.DB?.withSession)return false;
- note('checkpoint');
  const db=env.DB.withSession('first-primary');
  const current=()=>db.prepare("SELECT attempt,ok,state,token FROM rp_sync_v1 WHERE id=1").first();
  const initial=await current();
  if(!trustedCheckpoint(initial,clock()))return false;
- note('witness_fetch');
  const upstream=await fetcher(project+'/rest/v1/rpc/rp_preview_sync_snapshot',{
   method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
   headers:{apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json','Cache-Control':'no-store, no-cache, max-age=0','x-rp-proof':initial.token},body:'{}'
  });
- note('witness_http_'+upstream.status);
  if(!upstream.ok||Number(upstream.headers.get('Age')||'0')!==0||/^(HIT|STALE|UPDATING)$/i.test(upstream.headers.get('CF-Cache-Status')||''))return false;
- note('witness_shape');
  const proof=await upstream.json();
  if(!Array.isArray(proof)||proof.length<1||proof.length>limit)return false;
  const expected=new Map();
@@ -50,13 +45,11 @@ export async function verifyPreviewErasure(env,{fetcher=(input,init)=>fetch(inpu
      !Number.isSafeInteger(item.t)||item.t<1||item.t>Math.ceil(clock()/1000)||expected.has(item.r))return false;
   expected.set(item.r,item.d);
  }
- note('d1_batch');
  const batch=await db.batch([
   db.prepare("SELECT attempt,ok,state,token FROM rp_sync_v1 WHERE id=1"),
   db.prepare("SELECT receipt,digest,started,finished FROM rp_preview_erasure_log LIMIT 501")
  ]);
  const latest=batch?.[0]?.results?.[0],rows=batch?.[1]?.results;
- note('d1_match');
  if(!trustedCheckpoint(latest,clock())||signature(latest)!==signature(initial)||
     !Array.isArray(rows)||rows.length!==expected.size)return false;
  for(const row of rows){
@@ -66,17 +59,12 @@ export async function verifyPreviewErasure(env,{fetcher=(input,init)=>fetch(inpu
   expected.delete(row.receipt);
  }
  return expected.size===0;
- }catch(e){note(e?.name==='TimeoutError'?'timeout':e?.name==='TypeError'?'transport_type_error':'runtime_error');return false;}
+ }catch{return false;}
 }
 export function gateClosed(){
  return Response.json({ok:false,error:'preview_erasure_unverified'},{status:503,headers:{'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Retry-After':'120'}});
 }
 export async function guardPreviewRequest({request,env,next},options){
- let stage;
- if(requiresErasureProof(request)&&!await verifyPreviewErasure(env,{...options,note:s=>{stage=s}})){
-  const response=gateClosed();
-  if(new URL(request.url).pathname==='/api/deletion-request')return Response.json({error:'preview_erasure_unverified',stage},{status:503,headers:response.headers});
-  return response;
- }
+ if(requiresErasureProof(request)&&!await verifyPreviewErasure(env,options))return gateClosed();
  return next();
 }
