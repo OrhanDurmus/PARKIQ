@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {onRequest} from '../functions/api/staff/tasks.js';
+import { env as previewEnv, previewRequest, mockPreviewShield } from './helpers/preview-shield.mjs';
 
 const id='12345678-1234-4321-abcd-123456789abc';
-function fixture(t,grants) {
+function fixture(t,grants,{announce=false}={}) {
   const sqlite=new DatabaseSync(':memory:');
   t.after(()=>sqlite.close());
   for (const path of ['schema.sql','migrations/staging-staff-support.sql']) sqlite.exec(readFileSync(path,'utf8'));
@@ -18,16 +19,20 @@ function fixture(t,grants) {
     } catch(e){sqlite.exec('ROLLBACK');throw e}}
   };
   const kv=new Map();
-  const env={DB,SUPABASE_URL:'https://test.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_test',
+  const env={DB,...(announce?previewEnv:{SUPABASE_URL:'https://test.supabase.co',SUPABASE_ANON_KEY:'sb_publishable_test'}),
     ISPARK_SNAPSHOTS:{get:k=>kv.get(k)?JSON.parse(kv.get(k)):null,put:(k,v)=>kv.set(k,v)}};
-  t.mock.method(globalThis,'fetch',async(url,opts)=>Response.json(String(url).endsWith('/auth/v1/user')
+  const phases=announce?mockPreviewShield(t,{permission:p=>grants.has(p)}):null;
+  if(!announce)t.mock.method(globalThis,'fetch',async(url,opts)=>Response.json(String(url).endsWith('/auth/v1/user')
     ? {id:'test-user'} : grants.has(JSON.parse(opts.body).p_permission)));
   function request(task,body,auth=true) {
+    if(announce)return onRequest({env,request:previewRequest('/api/staff/tasks?task='+task,body?'POST':'GET',body,{
+      authenticated:auth,headers:{'Idempotency-Key':crypto.randomUUID()}
+    })});
     return onRequest({env,request:new Request('https://local.test/api/staff/tasks?task='+task,{
       method:body?'POST':'GET',headers:auth?{Authorization:'Bearer test'}:{},body:body?JSON.stringify(body):undefined
     })});
   }
-  return {sqlite,request,kv};
+  return {sqlite,request,kv,phases};
 }
 for (const [source,table] of [['contact','contact_support_requests'],['appeal','blocked_account_appeals']]) {
   test(source+' reply requires both grants and atomically moves a ticket into the archive',async t=>{
@@ -59,15 +64,17 @@ test('approved car park updates retain a newer edit and exclude pending applicat
   assert.equal((await (await request('parking')).json()).items[0].name,'New');
 });
 test('announcements use the same current and history records as the app',async t=>{
-  const grants=new Set(),{request,kv}=fixture(t,grants);
+  const grants=new Set(),{request,kv,phases}=fixture(t,grants,{announce:true});
   const draft={message:'Staging test',type:'info',durationHours:1};
   assert.equal((await request('announce',draft,false)).status,401);
   assert.equal((await request('announce',draft)).status,403);
   grants.add('announcements.publish');
   assert.equal((await request('announce',{...draft,durationHours:0})).status,400);
   assert.equal(kv.size,0);
+  assert.deepEqual(phases,[]);
   assert.equal((await request('announce',draft)).status,200);
   const item=JSON.parse(kv.get('admin:flash:current'));
   assert.equal(item.message,draft.message);
-  assert.ok(kv.has('admin:flash:history:'+item.id));
+  assert.deepEqual(JSON.parse(kv.get('admin:flash:history:'+item.id)),item);
+  assert.deepEqual(phases,['claim','plan','finish']);
 });

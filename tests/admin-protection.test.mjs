@@ -7,6 +7,7 @@ import { verifiedAdmin } from '../functions/_lib/admin-access.mjs';
 import * as support from '../functions/admin/api/contact-support.js';
 import * as appeals from '../functions/admin/api/blocked-support.js';
 import * as flash from '../functions/admin/api/flash-message.js';
+import { env as previewEnv, previewRequest, mockPreviewShield } from './helpers/preview-shield.mjs';
 import * as reports from '../functions/admin/api/reports.js';
 import * as users from '../functions/admin/api/users.js';
 import * as parking from '../functions/admin/api/parking-accuracy-reports.js';
@@ -224,23 +225,25 @@ test('moderation minimises returned ownership data and records the verified acto
 });
 
 test('founder flash lifecycle reports missing statistics and storage failure explicitly', async t => {
-  t.mock.method(globalThis,'fetch',mockUpstream());
+  const phases=mockPreviewShield(t);
   const entries = new Map();
   const kv = {
-    get: async key=>entries.get(key),
+    get: async key=>entries.get(key)??null,
     list: async ({prefix})=>({list_complete:true,keys:[...entries.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name}))}),
     put: async (key,value)=>entries.set(key,JSON.parse(value)),
     delete: async key=>entries.delete(key)
   };
   const run = (handler,method,body,path='/admin/api/flash-message') =>
-    handler({request:request(path,method,body),env:{...env,ISPARK_SNAPSHOTS:kv}});
+    handler({request:previewRequest(path,method,body,{headers:method==='GET'?{}:{'Idempotency-Key':crypto.randomUUID()}}),env:{...previewEnv,ISPARK_SNAPSHOTS:kv}});
   assert.equal((await run(flash.onRequestPost,'POST',{message:{},durationHours:1})).status,400);
+  assert.equal(phases.length,0);
   assert.equal((await run(flash.onRequestPost,'POST',{message:'Sentetik duyuru',durationHours:1})).status,200);
   const history = await (await run(flash.onRequestGet,'GET',undefined,'/admin/api/flash-message?view=history')).json();
   assert.equal(history.statsUnavailable,true);
   assert.equal(history.history[0].stats,null);
   assert.equal((await run(flash.onRequestDelete,'DELETE')).status,200);
   assert.equal((await (await run(flash.onRequestGet,'GET')).json()).message,null);
+  assert.deepEqual(phases,['claim','plan','finish','claim','plan','finish']);
   kv.get = async () => { throw Error('synthetic outage'); };
   assert.equal((await run(flash.onRequestGet,'GET')).status,503);
 });
