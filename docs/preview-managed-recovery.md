@@ -16,3 +16,11 @@
 ## Yayına geçiş engelleri
 
 Yönetilen tam geri yükleme, taze bağımsız kanıta bağlı zorunlu servis açılışı, daha önce bağlı Realtime istemcileri ve önbellekteki özel içeriklerin iptali açık. Korunan içerik için doğrudan istemci okumasını kapatmak ve oturum ile kanıtı her okumada denetleyen sunucu yolunu doğrulamak gerekir. İkinci projeye izin verilse de boş ücretsiz kota yok. Ücretli işlem yapılmadı.
+
+## Önizlemede doğrudan Supabase erişimi
+
+`c371f7c` tabanında ve yalnız `rotapark-preview` projesinde Data API için veritabanı ön denetimi eklendi. Kimliği doğrulanmış çağrıda JWT oturumunun doğru, geçerli Auth satırıyla eşleşmesi ve hesap için etkin geri yükleme engeli bulunmaması gerekiyor. Geçerli oturumla doğrudan RPC `200`, çıkışla iptal edilen aynı oturumla `403` ve `42501` döndürdü. Ön denetimin kendi RPC adresi `404` döndürdü. Kişisel veri içermeyen kamusal RPC `200` kaldı. Sentetik hesap, kimlik, oturum ve yenileme kaydı kalıntıları `0/0/0/0` olarak doğrulandı. Kaynak regresyonunda 183/183 Node testi, JavaScript söz dizimi ve CSV şema kontrolü geçti.
+
+İmha özeti Auth kullanıcısı eklenirken veya kimliği değiştirilirken ve oturum yazılırken denetleniyor. Önceki fixture etiketi kaldırılmış olsa da sentetik geri yükleme reddedildi. Storage nesne ve bucket erişimi ile Realtime mesajları için `anon` ve `authenticated` rollerine kısıtlayıcı politikalar eklendi. Envanterde Storage bucket/nesne ve uygulamaya ait Realtime yayın tablosu yoktu. RP-8 zamanlayıcı ve imha tanığı RPC izinleri korundu. Data API ön denetimi API’ye açılmayan bir şemada çalışıyor. Uygulama sırası `20261218080419` ve `20261218081825`. [İlk migration](../ops/preview/direct-access.sql) · [Özel şema migration’ı](../ops/preview/direct-access-private-hook.sql) · [Geri alınan sentetik doğrulama](../ops/preview/direct-access-test.sql) · [Geri alma SQL’i](../ops/preview/direct-access-rollback.sql)
+
+Doğrudan Data API ön denetimi mevcut Supabase oturumunu ve aynı veritabanındaki imha defterini kullanır. Bağımsız D1 güncelliği, tam yönetilen geri yükleme sonrası açılış, daha önce bağlanmış WebSocket’lerin kapatılması ve daha önce önbelleğe alınan imzalı URL’lerin iptali hâlâ doğrulanmalıdır. Yayın kapısı açıktır. Bu çalışma çalışan Preview’a yedek dönmedi. [Takip kaydı](https://github.com/OrhanDurmus/PARKIQ/issues/389)
