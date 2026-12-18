@@ -31,9 +31,11 @@ export async function onRequestPost({ request, env, data }) {
   try {
     const proof = await previewErasureHeaders(request, env, data);
     const upstream = await fetch(previewProject + '/rest/v1/rpc/' + name, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000), body,
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000), body,
       headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...proof }
     });
+    // Preview's compatibility date does not guarantee redirect: 'error'. Never follow redirects.
+    if (upstream.status < 200 || (upstream.status >= 300 && upstream.status < 400)) return gateClosed();
     const result = await upstream.json();
     return Response.json(result, { headers, status: upstream.status });
   } catch { return gateClosed(); }

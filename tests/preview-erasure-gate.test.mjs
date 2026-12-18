@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {guardPreviewRequest,requiresErasureProof,previewHost} from '../functions/_lib/preview-erasure-gate.mjs';
 import {onRequestPost as previewRpc} from '../functions/api/preview-rpc.js';
+import {onRequestGet as deletionStatus, onRequestPost as deletionRequest} from '../functions/api/deletion-request.js';
 import {previewRpcFetch} from '../src/preview-rpc.mjs';
 const now=1797512700000,s=now/1000;
 const id='e8f20453-670e-4ec4-9cac-9a8e7639fb58', d='a'.repeat(64), key='a'.repeat(36)+'b'.repeat(36);
@@ -65,7 +66,7 @@ test('Preview RPC forwards only a server proof derived from the primary D1 recor
   assert.equal(init.headers['x-rp-proof'],key);
   assert.equal(init.headers['x-rp-checkpoint'],createHash('sha256').update(id+':'+d).digest('hex'));
   assert.equal(init.headers.Authorization,'Bearer fixture');
-  assert.equal(init.redirect,'error');
+  assert.equal(init.redirect,'manual');
   forwarded++;
   return Response.json('admin');
  });
@@ -98,4 +99,34 @@ test('only hosted Preview browser RPC requests use the same-origin gateway',asyn
  assert.equal(await request.text(),'{}');
  assert.equal(await send(project+'/auth/v1/user'),project+'/auth/v1/user');
  assert.equal(await other(rpc),rpc);
+});
+
+test('Preview RPC and RP-8 use the compatible transport and reject redirects',async t=>{
+ const f=setup(),origin='https://'+previewHost;
+ const data={previewErasureProof:{token:key,manifest:createHash('sha256').update(id+':'+d).digest('hex')}};
+ const cases=[
+  [previewRpc,'POST','/api/preview-rpc?name=rotapark_my_role','rotapark_my_role'],
+  [deletionStatus,'GET','/api/deletion-request','rotapark_deletion_status'],
+  [deletionRequest,'POST','/api/deletion-request','rotapark_request_account_deletion']
+ ];
+ let expected,redirect=false, calls=0;
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(init.redirect,'manual');
+  assert.equal(url,'https://dwlphvkcmvuroljxcdnq.supabase.co/rest/v1/rpc/'+expected);
+  assert.equal(init.headers.Authorization,'Bearer fixture');
+  assert.equal(init.headers['x-rp-proof'],key);
+  calls++;
+  return redirect?new Response(JSON.stringify({data:'unexpected'}),{status:302,headers:{Location:'https://example.invalid'}}):Response.json('fixture');
+ });
+ for(const [handler,method,path,rpc] of cases){
+  expected=rpc;
+  const run=()=>handler({request:new Request(origin+path,{method,headers:{Origin:origin,Authorization:'Bearer fixture'},...(method==='POST'?{body:'{}'}:{})}),env:f.env,data});
+  redirect=false;
+  assert.equal((await run()).status,200);
+  redirect=true;
+  const denied=await run();
+  assert.equal(denied.status,503);
+  assert.equal(denied.headers.get('Location'),null);
+ }
+ assert.equal(calls,6);
 });
