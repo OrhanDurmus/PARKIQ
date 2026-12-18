@@ -12,7 +12,7 @@ export async function call(env,path,body,token,method,extra={}){
  if(!r.ok)throw Error(String(r.status));
  return r.json();
 }
-export async function onRequestPost({request,env}){
+export async function onRequestPost({request,env,data}){
  const url=new URL(request.url);
  if(url.hostname!==host||env.SUPABASE_URL?.replace(/\/$/,'')!==base||request.headers.get('Origin')!==url.origin)return reply({},403);
  const token=/^Bearer (\S+)$/.exec(request.headers.get('Authorization')||'')?.[1];
@@ -23,7 +23,7 @@ export async function onRequestPost({request,env}){
  const user=await call(env,'/auth/v1/user',null,token);
  const uid=user.id;
  if(!uid||user.email!=='qa-delete-'+uid+'@example.invalid'||user.app_metadata?.rp_fixture!=='delete-preview-v1'||user.app_metadata?.rp_schedule_fixture==='rp8-v1')return reply({error:'preview_only'},403);
- const ticket=await call(env,'/rest/v1/rpc/rotapark_request_account_deletion',{},token,undefined,await previewErasureHeaders(request,env));
+ const ticket=await call(env,'/rest/v1/rpc/rotapark_request_account_deletion',{},token,undefined,await previewErasureHeaders(request,env,data));
  if(!ticket)throw Error();
  await reconcilePending(env.DB,args=>call(env,'/rest/v1/rpc/rp_preview_erasure_state',args));
  await eraseCommunityFixture(env.ISPARK_SNAPSHOTS,uid);

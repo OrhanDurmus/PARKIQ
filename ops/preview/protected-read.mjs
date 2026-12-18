@@ -11,10 +11,13 @@ export async function protectedRead({verifySession,checkpoint,readPrivate,clock=
  if(!fresh(first))return denied();
  const user=await verifySession();
  if(!user?.id || !user.sessionId)return denied(401);
- const data=await readPrivate(user.id);
+ const stillAuthorized=async()=>{
+  const last=await checkpoint(),again=await verifySession();
+  return fresh(last)&&first.attempt===last.attempt&&again?.id===user.id&&again?.sessionId===user.sessionId;
+ };
+ const data=await readPrivate(user.id,stillAuthorized);
  if(!(data instanceof Uint8Array))return denied();
- const last=await checkpoint(),again=await verifySession();
- if(!fresh(last)||first.attempt!==last.attempt||again?.id!==user.id||again?.sessionId!==user.sessionId)return denied();
+ if(!await stillAuthorized())return denied();
  return new Response(data,{headers});
  }catch{return denied()}
 }

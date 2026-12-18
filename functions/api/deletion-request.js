@@ -2,7 +2,7 @@ import {previewErasureHeaders} from '../_lib/preview-erasure-headers.mjs';
 import {previewHost} from '../_lib/preview-erasure-gate.mjs';
 const project='https://dwlphvkcmvuroljxcdnq.supabase.co';
 const json=(body,status)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store'}});
-async function handle({request,env},method,fetcher=fetch){
+async function handle({request,env,data},method,fetcher=fetch){
  const url=new URL(request.url);
  if(url.hostname!==previewHost||url.protocol!=='https:'||String(env.SUPABASE_URL||'').replace(/\/$/,'')!==project||
     (method==='POST'&&request.headers.get('Origin')!==url.origin))return json({error:{code:'403'}},403);
@@ -11,7 +11,7 @@ async function handle({request,env},method,fetcher=fetch){
  try{
   const rpc=method==='POST'?'rotapark_request_account_deletion':'rotapark_deletion_status';
   const response=await fetcher(project+'/rest/v1/rpc/'+rpc,{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
-   headers:{Authorization:auth,apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json',...await previewErasureHeaders(request,env)},body:'{}'});
+   headers:{Authorization:auth,apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json',...await previewErasureHeaders(request,env,data)},body:'{}'});
   const body=await response.json();
   if(response.ok)return json({data:body},200);
   if(body?.code==='P0001')return json({error:{code:'P0001'}},429);

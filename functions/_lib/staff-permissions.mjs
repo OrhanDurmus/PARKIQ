@@ -1,3 +1,5 @@
+import { previewRpcHeaders } from './preview-erasure-headers.mjs';
+
 // Shared staging-ready permission gate for future human-staff API routes.
 // This module does not modify existing routes. Fail closed on all upstream failures.
 const PERMISSIONS = new Set([
@@ -56,7 +58,7 @@ async function checkStaffRpc(request, env, rpc, parameters, fetcher) {
     }
     const rpcResponse = await fetcher(url + '/rest/v1/rpc/' + rpc, {
       method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json', ...await previewRpcHeaders(request, env, { fetcher }) },
       body: JSON.stringify(parameters),
       signal: AbortSignal.timeout(6000),
     });

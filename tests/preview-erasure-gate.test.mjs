@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {guardPreviewRequest,requiresErasureProof,previewHost} from '../functions/_lib/preview-erasure-gate.mjs';
+import {onRequestPost as previewRpc} from '../functions/api/preview-rpc.js';
+import {previewRpcFetch} from '../src/preview-rpc.mjs';
 const now=1797512700000,s=now/1000;
 const id='e8f20453-670e-4ec4-9cac-9a8e7639fb58', d='a'.repeat(64), key='a'.repeat(36)+'b'.repeat(36);
 const req=(path='/api/account-deletion',method='POST',host=previewHost,headers)=>new Request('https://'+host+path,{method,headers});
@@ -48,4 +51,51 @@ test('private routes classified, public reads and out-of-scope hosts unchanged',
  assert.ok(requiresErasureProof(req('/api/parking','GET',previewHost,{Authorization:'Bearer test'})));
  for(const h of ['rotapark.com.tr','rotapark-staging.pages.dev','preview.example.invalid'])assert.equal(requiresErasureProof(req('/account/','GET',h)),false);
  const f=setup();delete f.env.DB;assert.equal((await f.run(req('/api/parking','GET'))).status,200);assert.equal(f.calls,1);
+});
+
+test('Preview RPC forwards only a server proof derived from the primary D1 record',async t=>{
+ const f=setup(), origin='https://'+previewHost;
+ const request=new Request(origin+'/api/preview-rpc?name=rotapark_my_role',{
+  method:'POST',headers:{Origin:origin,Authorization:'Bearer fixture','x-rp-proof':'browser input','x-rp-checkpoint':'browser input'},body:'{}'
+ });
+ const data={};
+ let forwarded=0;
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(url,'https://dwlphvkcmvuroljxcdnq.supabase.co/rest/v1/rpc/rotapark_my_role');
+  assert.equal(init.headers['x-rp-proof'],key);
+  assert.equal(init.headers['x-rp-checkpoint'],createHash('sha256').update(id+':'+d).digest('hex'));
+  assert.equal(init.headers.Authorization,'Bearer fixture');
+  assert.equal(init.redirect,'error');
+  forwarded++;
+  return Response.json('admin');
+ });
+ const render=()=>{
+  const ctx={request:request.clone(),env:f.env,data};
+  return guardPreviewRequest({...ctx,next:()=>previewRpc(ctx)},{fetcher:f.fetcher,clock:()=>now});
+ };
+ const ok=await render();
+ assert.equal(await ok.json(),'admin');
+ assert.match(ok.headers.get('Cache-Control'),/no-store/);
+ assert.equal(ok.headers.get('x-rp-proof'),null);
+ f.db.exec('UPDATE rp_preview_erasure_log SET finished=NULL');
+ assert.equal((await render()).status,503);
+ assert.equal(forwarded,1);
+ const unlisted=new Request(origin+'/api/preview-rpc?name=rp8_preview_lease',{
+  method:'POST',headers:{Origin:origin,Authorization:'Bearer fixture'},body:'{}'
+ });
+ assert.equal((await previewRpc({request:unlisted,env:f.env,data})).status,404);
+});
+
+test('only hosted Preview browser RPC requests use the same-origin gateway',async()=>{
+ const origin='https://'+previewHost, project='https://dwlphvkcmvuroljxcdnq.supabase.co';
+ const fetcher=async input=>input;
+ const send=previewRpcFetch(fetcher,origin);
+ const other=previewRpcFetch(fetcher,'https://example.invalid');
+ const rpc=project+'/rest/v1/rpc/rotapark_my_role';
+ const request=await send(rpc,{method:'POST',headers:{Authorization:'Bearer fixture'},body:'{}'});
+ assert.equal(request.url,origin+'/api/preview-rpc?name=rotapark_my_role');
+ assert.equal(request.headers.get('Authorization'),'Bearer fixture');
+ assert.equal(await request.text(),'{}');
+ assert.equal(await send(project+'/auth/v1/user'),project+'/auth/v1/user');
+ assert.equal(await other(rpc),rpc);
 });

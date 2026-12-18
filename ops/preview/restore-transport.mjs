@@ -13,9 +13,10 @@ export async function seal(key,bytes,{owner,path,epoch}){
  return blob;
 }
 export function readSealed({key,load,path,epoch,...checks}){
- return protectedRead({...checks,readPrivate:async owner=>{
+ return protectedRead({...checks,readPrivate:async (owner,stillAuthorized)=>{
  const blob=await load(owner,path,epoch);
  if(!(blob instanceof Uint8Array)||blob.length<28)throw Error('invalid');
+ if(!await stillAuthorized())throw Error('authorization changed');
  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.slice(0,12),additionalData:context(owner,path,epoch)},await key(owner,epoch),blob.slice(12)));
  }});
 }

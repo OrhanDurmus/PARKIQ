@@ -1,3 +1,5 @@
+import { previewRpcFetch } from '../src/preview-rpc.mjs';
+
 export const permissions = {
   'parking_reports.read': 'Park bildirimlerini görüntüle',
   'parking_reports.moderate': 'Park bildirimlerini yönet',
@@ -34,7 +36,7 @@ export function managementClient() {
     const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.120.0');
     return createClient(config.url, config.anonKey, {
       auth: { flowType: 'pkce', detectSessionInUrl: false },
-      global: { fetch: managementFetch }
+      global: { fetch: previewRpcFetch(managementFetch) }
     });
   })().catch(error => { clientPromise = undefined; throw error; });
   return clientPromise;

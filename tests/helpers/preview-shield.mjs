@@ -9,7 +9,26 @@ const audience='5a9dd27933fd2a539707df57e5df8111acdece13ebfd02af05ea48286b7cd874
 const email='founder@example.invalid', jwt='fixture-session', kid='fixture-key';
 export const actor='e9bf5296-394b-46fc-87ad-dc05f054eb04';
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
-export const env={SUPABASE_URL:project,SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'sb_secret_fixture',ACCESS_ADMIN_EMAILS:email};
+const token='b'.repeat(72), receipt='9acc70b8-4efc-4a8f-8fa2-48e07d0edac3';
+export function withPreviewProof(DB={}){
+ return {...DB,withSession(mode){
+  assert.equal(mode,'first-primary');
+  const ok=Math.floor(Date.now()/1000)-10;
+  const checkpoint={ok,attempt:ok*1000,state:'verified',token};
+  return {
+   prepare(sql){
+    if(sql.includes('FROM rp_sync_v1'))return {first:async()=>checkpoint,proof:[checkpoint]};
+    if(sql.includes('FROM rp_preview_erasure_log'))return {proof:[{receipt,digest:null,started:ok,finished:ok}]};
+    return DB.prepare(sql);
+   },
+   batch(statements){
+    if(statements.every(statement=>statement.proof))return statements.map(statement=>({results:statement.proof}));
+    return DB.batch(statements);
+   }
+  };
+ }};
+}
+export const env={SUPABASE_URL:project,SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:'sb_secret_fixture',ACCESS_ADMIN_EMAILS:email,DB:withPreviewProof()};
 
 export function previewRequest(path,method,body,{authenticated=true,headers={},target=origin}={}){
   const encode=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -26,8 +45,15 @@ export function mockPreviewShield(t,{permission=()=>true,founder=true,unavailabl
   if(url.href===team+'/cdn-cgi/access/certs')return Response.json({keys:[{...publicKey.export({format:'jwk'}),kid}]});
   assert.equal(url.origin,project);
   if(url.pathname==='/auth/v1/user')return Response.json({id:actor,email});
-  if(url.pathname==='/rest/v1/rpc/rotapark_admin_is_founder')return Response.json(founder);
-  if(url.pathname==='/rest/v1/rpc/rotapark_staff_has_permission')return Response.json(permission(JSON.parse(init.body).p_permission));
+  if(url.pathname==='/rest/v1/rpc/rp_preview_sync_snapshot'){
+   assert.equal(init.headers['x-rp-proof'],token);
+   return Response.json([{r:receipt,d:null,t:Math.floor(Date.now()/1000)-10}]);
+  }
+  if(url.pathname==='/rest/v1/rpc/rotapark_admin_is_founder'||url.pathname==='/rest/v1/rpc/rotapark_staff_has_permission'){
+   assert.equal(init.headers['x-rp-proof'],token);
+   assert.match(init.headers['x-rp-checkpoint'],/^[a-f0-9]{64}$/);
+   return Response.json(url.pathname.endsWith('is_founder')?founder:permission(JSON.parse(init.body).p_permission));
+  }
   assert.ok(['/rest/v1/rp_preview_parking_389','/rest/v1/rp_preview_flash_389'].includes(url.pathname),'unexpected bridge route');
   assert.equal(init.headers.apikey,env.SUPABASE_SERVICE_ROLE_KEY);
   assert.equal(init.redirect,'manual');

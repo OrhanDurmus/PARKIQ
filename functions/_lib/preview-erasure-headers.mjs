@@ -1,12 +1,15 @@
-import {previewHost} from './preview-erasure-gate.mjs';
-const source='https://dwlphvkcmvuroljxcdnq.supabase.co';
-export async function previewErasureHeaders(request,env){
- if(new URL(request.url).origin!=='https://'+previewHost||String(env.SUPABASE_URL||'').replace(/\/$/,'')!==source)throw Error('preview scope');
- const db=env.DB.withSession('first-primary');
- const row=await db.prepare("SELECT token,state,ok,attempt FROM rp_sync_v1 WHERE id=1").first();
- const now=Date.now();
- if(row?.state!=='verified'||typeof row.token!=='string'||!(/^[0-9a-f-]{72}$/).test(row.token)||
-    !Number.isSafeInteger(row.ok)||!Number.isSafeInteger(row.attempt)||row.ok*1000>now||
-    now-row.ok*1000>240000||row.attempt<1||row.attempt>row.ok*1000+999)throw Error('unverified checkpoint');
- return {'x-rp-proof':row.token};
+import { previewHost, previewProject, readPreviewErasureProof } from './preview-erasure-gate.mjs';
+
+export async function previewErasureHeaders(request, env, data, fetcher) {
+  if (new URL(request.url).origin !== 'https://' + previewHost ||
+      String(env.SUPABASE_URL || '').replace(/\/$/, '') !== previewProject) throw Error('preview scope');
+  const proof = data?.previewErasureProof || await readPreviewErasureProof(env, { fetcher });
+  if (!proof) throw Error('unverified checkpoint');
+  return { 'x-rp-proof': proof.token, 'x-rp-checkpoint': proof.manifest };
+}
+
+export async function previewRpcHeaders(request, env, { data, fetcher } = {}) {
+  if (new URL(request.url).origin !== 'https://' + previewHost ||
+      String(env.SUPABASE_URL || '').trim().replace(/\/$/, '') !== previewProject) return {};
+  return previewErasureHeaders(request, env, data, fetcher);
 }

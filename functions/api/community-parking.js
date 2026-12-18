@@ -1,3 +1,5 @@
+import { previewRpcHeaders } from '../_lib/preview-erasure-headers.mjs';
+
 // Community reports are short-lived observations, not verified legal parking permissions.
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const keyPrefix='community:street:';
@@ -22,7 +24,7 @@ export async function onRequestGet({request,env}){
   return json({ok:true,points:items.map(({ownerTokenHash,ownerId,...point})=>({...point,...(user&&ownerId===user.id?{isMine:true}:{})}))});
  }catch(e){return json({ok:false,error:'storage_unavailable'},503)}
 }
-export async function onRequestPost({request,env,context}){
+export async function onRequestPost({request,env,context,data:requestData}){
  const kv=store(env);if(!kv?.put||!kv?.get)return json({ok:false,error:'not_configured'},503);
  const length=Number(request.headers.get('content-length')||0);if(length>2500)return json({ok:false,error:'too_large'},413);
  let data;try{const raw=await request.text();if(raw.length>2500)return json({ok:false,error:'too_large'},413);data=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_json'},400)}
@@ -31,7 +33,7 @@ export async function onRequestPost({request,env,context}){
  const user=await authenticatedUser(request,env);if(!user)return json({ok:false,error:'login_required'},401);
  if(user.app_metadata?.rp_schedule_fixture==='rp8-v1')return json({ok:false,error:'scheduled_fixture'},403);
  if(await kv.get('community:user:blocked:'+user.id))return json({ok:false,error:'account_blocked'},403);
- try{const base=String(env.SUPABASE_URL||'').replace(/\/$/,'');const anon=String(env.SUPABASE_ANON_KEY||'');const auth=request.headers.get('Authorization');const status=await fetch(base+'/rest/v1/rpc/rotapark_member_blocked',{method:'POST',headers:{apikey:anon,Authorization:auth,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(6000)});if(!status.ok)return json({ok:false,error:'account_status_unavailable'},503);if(await status.json()===true)return json({ok:false,error:'account_blocked'},403)}catch{return json({ok:false,error:'account_status_unavailable'},503)}
+ try{const base=String(env.SUPABASE_URL||'').replace(/\/$/,'');const anon=String(env.SUPABASE_ANON_KEY||'');const auth=request.headers.get('Authorization');const status=await fetch(base+'/rest/v1/rpc/rotapark_member_blocked',{method:'POST',headers:{apikey:anon,Authorization:auth,'Content-Type':'application/json',...await previewRpcHeaders(request,env,{data:requestData})},body:'{}',signal:AbortSignal.timeout(6000)});if(!status.ok)return json({ok:false,error:'account_status_unavailable'},503);if(await status.json()===true)return json({ok:false,error:'account_blocked'},403)}catch{return json({ok:false,error:'account_status_unavailable'},503)}
  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
  // Short cooldown plus hourly quota. KV is eventually consistent; these are soft abuse limits.
  const ipKey='community:rate:'+ip, hourKey='community:hour:'+ip;

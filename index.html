@@ -937,7 +937,12 @@ window.rotaparkOpenDrawerSection=setDrawerSection;})();</script><script type="mo
   const config=await fetch('/api/auth-config',{cache:'no-store'}).then(r=>r.json());
   if(!config.configured)return;
   const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
-  const client=createClient(config.url,config.anonKey,{auth:{flowType:'pkce',detectSessionInUrl:false}});
+  const options={auth:{flowType:'pkce',detectSessionInUrl:false}};
+  if(location.origin==='https://staging-rotapark-unified.rotapark-staging.pages.dev'){
+   const {previewRpcFetch}=await import('/src/preview-rpc.mjs');
+   options.global={fetch:previewRpcFetch()};
+  }
+  const client=createClient(config.url,config.anonKey,options);
   window.rotaparkAuthToken=async()=>{const {data:{session}}=await client.auth.getSession();if(!session)return null;try{const r=await fetch('/api/member-access',{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});const d=await r.json();return r.ok&&d.ok&&!d.blocked?session.access_token:null}catch{return null}};
   async function refresh(){
    const {data:{session}}=await client.auth.getSession();

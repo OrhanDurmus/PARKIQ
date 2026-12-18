@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { actor, env as previewEnv, previewRequest, mockPreviewShield } from './helpers/preview-shield.mjs';
+import { actor, env as previewEnv, previewRequest, mockPreviewShield, withPreviewProof } from './helpers/preview-shield.mjs';
 import { onRequestGet, onRequestPatch } from '../functions/api/staff/parking-reports.js';
 const env = { SUPABASE_URL:'https://test.supabase.co', SUPABASE_ANON_KEY:'sb_publishable_test_key' };
 const req = (status='pending', token='test-token') => new Request('https://staging.example/api/staff/parking-reports?status='+status, { headers: token ? { Authorization:'Bearer '+token } : {} });
@@ -55,7 +55,7 @@ function fixture(t,{status='pending',atomic=true}={}){
  };
  return {db,DB,batches};
 }
-const invoke=(body,DB=noDB,opts)=>onRequestPatch({request:patchReq(body,opts),env:{...previewEnv,DB}});
+const invoke=(body,DB=noDB,opts)=>onRequestPatch({request:patchReq(body,opts),env:{...previewEnv,DB:withPreviewProof(DB)}});
 test('anonymous moderation fails closed before upstream or DB access',async t=>{
  t.mock.method(globalThis,'fetch',()=>assert.fail('unexpected upstream'));
  const response=await invoke(payload(),noDB,{authenticated:false});
