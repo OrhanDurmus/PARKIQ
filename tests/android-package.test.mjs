@@ -25,7 +25,7 @@ test('Android package isolates STAGING, resolves legal routes and keeps runtime 
     const html=readFileSync(join(root,'www/index.html'),'utf8');
     assert.match(html,/data-api-origin="https:\/\/rotapark-staging\.pages\.dev"/);
     assert.ok(html.includes('href="/gizlilik/index.html"'));
-    assert.ok(html.includes('href="/hesap-silme/index.html?from=app"'));
+    assert.ok(html.includes('href="https://staging-rotapark-unified.rotapark-staging.pages.dev/hesap-silme/?from=app"'));
     for(const file of ['gizlilik/index.html','hesap-silme/index.html','src/preview-rpc.mjs']) assert.ok(existsSync(join(root,'www',file)),file);
     for(const file of ['ops','repositories','package-lock.json','capacitor.config.json']) assert.equal(existsSync(join(root,'www',file)),false,file);
   } finally {rmSync(root,{recursive:true,force:true});}
