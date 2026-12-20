@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+test('Android package isolates STAGING, resolves legal routes and keeps runtime modules only', () => {
+  const root=mkdtempSync(join(tmpdir(),'rotapark-mobile-test-'));
+  try {
+    const put=(name,body)=>{ const file=join(root,name); mkdirSync(join(file,'..'),{recursive:true}); writeFileSync(file,body); };
+    mkdirSync(join(root,'scripts'));
+    copyFileSync(new URL('../scripts/prepare-mobile.cjs',import.meta.url),join(root,'scripts/prepare-mobile.cjs'));
+    put('capacitor.config.json',JSON.stringify({appId:'tr.com.rotapark.app'}));
+    put('index.html','<head></head><a href="/gizlilik/">Gizlilik</a><a href="/hesap-silme/?from=app">Hesap silme</a>');
+    put('gizlilik/index.html','<head></head>'); put('hesap-silme/index.html','<head></head>');
+    put('src/preview-rpc.mjs','export const enabled=true;');
+    put('ops/preview/internal.json','{}'); put('repositories/internal.js',''); put('package-lock.json','{}');
+    const run=(origin)=>spawnSync(process.execPath,['scripts/prepare-mobile.cjs','--android'],{cwd:root,env:{...process.env,ROTAPARK_ANDROID_API_ORIGIN:origin},encoding:'utf8'});
+    for(const origin of ['https://rotapark.com.tr','https://example.invalid','http://rotapark-staging.pages.dev','https://rotapark-staging.pages.dev/other','https://user@rotapark-staging.pages.dev']) {
+      assert.notEqual(run(origin).status,0,origin);
+      assert.equal(existsSync(join(root,'www')),false);
+    }
+    const result=run('https://rotapark-staging.pages.dev'); assert.equal(result.status,0,result.stderr);
+    const html=readFileSync(join(root,'www/index.html'),'utf8');
+    assert.match(html,/data-api-origin="https:\/\/rotapark-staging\.pages\.dev"/);
+    assert.ok(html.includes('href="/gizlilik/index.html"'));
+    assert.ok(html.includes('href="/hesap-silme/index.html?from=app"'));
+    for(const file of ['gizlilik/index.html','hesap-silme/index.html','src/preview-rpc.mjs']) assert.ok(existsSync(join(root,'www',file)),file);
+    for(const file of ['ops','repositories','package-lock.json','capacitor.config.json']) assert.equal(existsSync(join(root,'www',file)),false,file);
+  } finally {rmSync(root,{recursive:true,force:true});}
+});

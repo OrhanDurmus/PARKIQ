@@ -1,7 +1,13 @@
-name: Android APK (test)
+name: Android APK / AAB (STAGING)
 on:
   workflow_dispatch:
+    inputs:
+      unsigned_aab:
+        description: Build an unsigned STAGING AAB in addition to the debug APK (not for Play upload)
+        type: boolean
+        default: false
   push:
+    branches: [staging/rotapark-unified]
     paths:
       - 'capacitor.config.json'
       - 'package.json'
@@ -12,6 +18,7 @@ permissions:
   contents: read
 jobs:
   apk:
+    if: github.ref == 'refs/heads/staging/rotapark-unified'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -27,7 +34,7 @@ jobs:
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Verify local Android bundle and staging API configuration
         run: |
           node - <<'NODE'
@@ -37,6 +44,8 @@ jobs:
           if(c.server?.url) throw Error('Android bundle must not load a remote app URL');
           console.log('Android package uses the local web bundle; API origin is staging.');
           NODE
+      - name: Verify Android packaging regression
+        run: node --test tests/android-package.test.mjs
       - name: Prepare web assets and Android project from recovery source
         run: |
           npm run mobile:android:sync
@@ -45,10 +54,36 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Verify and fingerprint debug APK
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify android/app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk | grep -E "^(package:|targetSdkVersion:)"
+          cd android/app/build/outputs/apk/debug
+          sha256sum app-debug.apk > app-debug.apk.sha256
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
           name: ROTAPARK-Android-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
+      - name: Build unsigned STAGING AAB
+        if: github.event_name == 'push' || inputs.unsigned_aab
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Fingerprint unsigned STAGING AAB
+        if: github.event_name == 'push' || inputs.unsigned_aab
+        working-directory: android/app/build/outputs/bundle/release
+        run: sha256sum app-release.aab > app-release.aab.sha256
+      - name: Upload unsigned STAGING AAB
+        if: github.event_name == 'push' || inputs.unsigned_aab
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROTAPARK-STAGING-unsigned-AAB-not-for-Play
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/bundle/release/app-release.aab.sha256
+          if-no-files-found: error
+          retention-days: 3

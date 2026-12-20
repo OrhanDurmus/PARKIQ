@@ -4,14 +4,25 @@ const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const out=path.join(root,'www');
 const android=process.argv.includes('--android');
-const excluded=new Set(['.git','.github','node_modules','www','tests','docs','scripts','android','ios','functions','workers','migrations','supabase']);
-const extensions=new Set(['.html','.css','.js','.json','.webmanifest','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf','.mp3','.wav','.ogg','.txt','.xml','.geojson','.csv']);
+const excluded=new Set(['.git','.github','node_modules','www','tests','docs','scripts','android','ios','functions','workers','migrations','supabase','ops','repositories']);
+const extensions=new Set(['.html','.css','.js','.mjs','.json','.webmanifest','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.ttf','.mp3','.wav','.ogg','.txt','.xml','.geojson','.csv']);
+let api;
+if(android){
+  const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
+  if(config.appId!=='tr.com.rotapark.app')throw new Error('Unexpected Android application ID');
+  if(config.server?.url)throw new Error('Bundled Android app must not load a remote server URL');
+  api=new URL(process.env.ROTAPARK_ANDROID_API_ORIGIN||'https://rotapark-staging.pages.dev');
+  if(api.origin!=='https://rotapark-staging.pages.dev'||api.username||api.password||api.search||api.hash||api.pathname!=='/'){
+    throw new Error('Android API origin must be an HTTPS staging origin');
+  }
+}
 fs.rmSync(out,{recursive:true,force:true});
 fs.mkdirSync(out,{recursive:true});
 function copy(src,dst,depth=0){
   if(depth>12)throw new Error('Unexpected asset nesting');
   for(const entry of fs.readdirSync(src,{withFileTypes:true})){
     if(excluded.has(entry.name)||entry.name.startsWith('.'))continue;
+    if(depth===0&&['package.json','package-lock.json','capacitor.config.json'].includes(entry.name))continue;
     const from=path.join(src,entry.name),to=path.join(dst,entry.name);
     if(entry.isSymbolicLink())continue;
     if(entry.isDirectory()){fs.mkdirSync(to,{recursive:true});copy(from,to,depth+1)}
@@ -21,13 +32,6 @@ function copy(src,dst,depth=0){
 copy(root,out);
 if(!fs.existsSync(path.join(out,'index.html')))throw new Error('Missing index.html');
 if(android){
-  const config=JSON.parse(fs.readFileSync(path.join(root,'capacitor.config.json'),'utf8'));
-  if(config.appId!=='tr.com.rotapark.app')throw new Error('Unexpected Android application ID');
-  if(config.server?.url)throw new Error('Bundled Android app must not load a remote server URL');
-  const api=new URL(process.env.ROTAPARK_ANDROID_API_ORIGIN||'https://rotapark-staging.pages.dev');
-  if(api.protocol!=='https:'||api.origin==='https://rotapark.com.tr'||api.username||api.password||api.search||api.hash||api.pathname!=='/'){
-    throw new Error('Android API origin must be an HTTPS staging origin');
-  }
   function prepare(dir){
     for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
       const file=path.join(dir,entry.name);
@@ -35,7 +39,7 @@ if(android){
       if(!file.endsWith('.html')&&!file.endsWith('.js'))continue;
       let source=fs.readFileSync(file,'utf8');
       if(!file.endsWith('.html'))continue;
-      source=source.replace(/(['"])(\/(?:account|notifications|support-archive)\/)(?=[?'\"])/g,'$1$2index.html');
+      source=source.replace(/(['"])(\/(?:account|notifications|support-archive|gizlilik|hesap-silme)\/)(?=[?'\"])/g,'$1$2index.html');
       source=source.replace("if('serviceWorker' in navigator)","if(!window.rotaparkAndroidAuth&&'serviceWorker' in navigator)");
       if(file===path.join(out,'index.html')){
         source=source.replace('class="header-brand"><img src="/apple-touch-icon.jpg"','class="header-brand"><img src="/rotapark-icon-192.png"');
