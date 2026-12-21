@@ -42,7 +42,7 @@ if(android){
       source=source.replace(/(['"])(\/(?:account|notifications|support-archive|gizlilik)\/)(?=[?'\"])/g,'$1$2index.html');
       // The verified erasure API requires the protected browser origin and session.
       // Keep the in-app entry discoverable; open that web form instead of a broken local API.
-      source=source.replace(/(['"])(\/hesap-silme\/)(?=[?'"])/g,'$1https://staging-rotapark-unified.rotapark-staging.pages.dev$2');
+      source=source.replace(/(['"])(\/(?:hesap-silme|staff)\/)(?=[?'"])/g,'$1https://staging-rotapark-unified.rotapark-staging.pages.dev$2');
       source=source.replace("if('serviceWorker' in navigator)","if(!window.rotaparkAndroidAuth&&'serviceWorker' in navigator)");
       if(file===path.join(out,'index.html')){
         source=source.replace('class="header-brand"><img src="/apple-touch-icon.jpg"','class="header-brand"><img src="/rotapark-icon-192.png"');

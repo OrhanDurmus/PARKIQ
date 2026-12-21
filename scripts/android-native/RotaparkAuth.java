@@ -13,8 +13,7 @@ public class RotaparkAuth extends Plugin {
     @PluginMethod
     public void open(PluginCall call) {
         Uri uri = Uri.parse(call.getString("url", ""));
-        if (!"https".equals(uri.getScheme()) || uri.getHost() == null ||
-            !uri.getHost().matches("[a-zA-Z0-9-]+[.]supabase[.]co") || uri.getPort() != -1 ||
+        if (!"https".equals(uri.getScheme()) || !"dwlphvkcmvuroljxcdnq.supabase.co".equals(uri.getHost()) || uri.getPort() != -1 ||
             !"/auth/v1/authorize".equals(uri.getPath()) || uri.getUserInfo() != null ||
             !"tr.com.rotapark.app://auth/callback".equals(uri.getQueryParameter("redirect_to"))) {
             call.reject("Invalid authorization URL");
@@ -32,7 +31,7 @@ public class RotaparkAuth extends Plugin {
     @PluginMethod
     public void openStaff(PluginCall call) {
         // The browser authenticates independently against the existing management site.
-        Uri target = Uri.parse("https://rotapark-staging.pages.dev/staff/");
+        Uri target = Uri.parse("https://staging-rotapark-unified.rotapark-staging.pages.dev/staff/");
         try {
             getActivity().startActivity(new Intent(Intent.ACTION_VIEW, target)
                 .addCategory(Intent.CATEGORY_BROWSABLE));

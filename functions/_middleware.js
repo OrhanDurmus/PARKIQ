@@ -1,2 +1,5 @@
 import {guardPreviewRequest} from './_lib/preview-erasure-gate.mjs';
-export function onRequest(ctx){return guardPreviewRequest(ctx);}
+import {guardNativeStaging,nativeStagingRequest} from './_lib/native-staging.mjs';
+export function onRequest(ctx){
+ return nativeStagingRequest(ctx.request)?guardNativeStaging(ctx):guardPreviewRequest(ctx);
+}

@@ -1,3 +1,4 @@
+import { nativeStagingRequest, nativeOrigin } from '../_lib/native-staging.mjs';
 import { gateClosed, previewHost, previewProject } from '../_lib/preview-erasure-gate.mjs';
 import { previewErasureHeaders } from '../_lib/preview-erasure-headers.mjs';
 
@@ -12,10 +13,11 @@ const reject = (status, message) => Response.json({ message }, { headers, status
 
 export async function onRequestPost({ request, env, data }) {
   const url = new URL(request.url);
-  if (url.origin !== 'https://' + previewHost) return reject(404, 'Not found');
-  if (request.headers.get('Origin') !== url.origin) return reject(403, 'Origin denied');
+  const native = nativeStagingRequest(request);
+  if (url.origin !== 'https://' + previewHost && !native) return reject(404, 'Not found');
+  if (request.headers.get('Origin') !== (native ? nativeOrigin : url.origin)) return reject(403, 'Origin denied');
   const name = url.searchParams.get('name');
-  if (!allowed.has(name)) return reject(404, 'Not found');
+  if ((native && name !== 'rotapark_my_role') || !allowed.has(name)) return reject(404, 'Not found');
   const authorization = request.headers.get('Authorization');
   if (!/^Bearer \S+$/.test(authorization || '')) return reject(401, 'Authentication required');
 

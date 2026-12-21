@@ -3,6 +3,7 @@
 
   const script = document.currentScript;
   const api = new URL(script.dataset.apiOrigin);
+  if (api.origin !== 'https://rotapark-staging.pages.dev' || api.username || api.password || api.pathname !== '/' || api.search || api.hash) return;
   const callback = 'tr.com.rotapark.app://auth/callback';
   const pendingKey = 'rotapark.android.auth.pending';
   const native = (method, args) => window.Capacitor.nativePromise('RotaparkAuth', method, args);

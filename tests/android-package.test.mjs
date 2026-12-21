@@ -12,7 +12,7 @@ test('Android package isolates STAGING, resolves legal routes and keeps runtime 
     mkdirSync(join(root,'scripts'));
     copyFileSync(new URL('../scripts/prepare-mobile.cjs',import.meta.url),join(root,'scripts/prepare-mobile.cjs'));
     put('capacitor.config.json',JSON.stringify({appId:'tr.com.rotapark.app'}));
-    put('index.html','<head></head><a href="/gizlilik/">Gizlilik</a><a href="/hesap-silme/?from=app">Hesap silme</a>');
+    put('index.html','<head></head><a href="/gizlilik/">Gizlilik</a><a href="/staff/">Staff</a><a href="/hesap-silme/?from=app">Hesap silme</a>');
     put('gizlilik/index.html','<head></head>'); put('hesap-silme/index.html','<head></head>');
     put('src/preview-rpc.mjs','export const enabled=true;');
     put('ops/preview/internal.json','{}'); put('repositories/internal.js',''); put('package-lock.json','{}');
@@ -26,6 +26,7 @@ test('Android package isolates STAGING, resolves legal routes and keeps runtime 
     assert.match(html,/data-api-origin="https:\/\/rotapark-staging\.pages\.dev"/);
     assert.ok(html.includes('href="/gizlilik/index.html"'));
     assert.ok(html.includes('href="https://staging-rotapark-unified.rotapark-staging.pages.dev/hesap-silme/?from=app"'));
+    assert.ok(html.includes('href="https://staging-rotapark-unified.rotapark-staging.pages.dev/staff/"'));
     for(const file of ['gizlilik/index.html','hesap-silme/index.html','src/preview-rpc.mjs']) assert.ok(existsSync(join(root,'www',file)),file);
     for(const file of ['ops','repositories','package-lock.json','capacitor.config.json']) assert.equal(existsSync(join(root,'www',file)),false,file);
   } finally {rmSync(root,{recursive:true,force:true});}
