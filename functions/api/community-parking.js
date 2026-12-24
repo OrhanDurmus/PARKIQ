@@ -15,11 +15,23 @@ export async function onRequestGet({request,env}){
   const names=[];let cursor;
   for(let page=0;page<5;page++){
    const listed=await kv.list({prefix:keyPrefix,limit:1000,...(cursor?{cursor}:{})});
-   for(const entry of listed.keys||[])names.push(entry.name);
+   for(const entry of listed.keys||[])names.push(entry);
    if(listed.list_complete||!listed.cursor||names.length>=5000)break;
    cursor=listed.cursor;
   }
-  const items=(await Promise.all(names.map(name=>kv.get(name,'json')))).filter(x=>x&&x.expiresAt>Date.now()&&validCoord(x.lat,x.lng)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,150);
+  const valid=x=>x&&x.expiresAt>Date.now()&&validCoord(x.lat,x.lng);
+  const legacy=names.filter(e=>!Number.isFinite(e.metadata?.createdAt));
+  const ranked=names.filter(e=>Number.isFinite(e.metadata?.createdAt)).sort((a,b)=>b.metadata.createdAt-a.metadata.createdAt);
+  const items=[];
+  const read=async entries=>{for(let i=0;i<entries.length;i+=50){const batch=entries.slice(i,i+50);items.push(...(await Promise.all(batch.map(e=>kv.get(e.name,'json')))).filter(valid));}};
+  await read(legacy);
+  for(let i=0;i<ranked.length;i+=50){
+   await read(ranked.slice(i,i+50));
+   items.sort((a,b)=>b.createdAt-a.createdAt);
+   if(items.length>=150&&(!ranked[i+50]||items[149].createdAt>ranked[i+50].metadata.createdAt))break;
+  }
+  items.sort((a,b)=>b.createdAt-a.createdAt);
+  items.splice(150);
   const user=request.headers.get('Authorization')?await authenticatedUser(request,env):null;
   return json({ok:true,points:items.map(({ownerTokenHash,ownerId,...point})=>({...point,...(user&&ownerId===user.id?{isMine:true}:{})}))});
  }catch(e){return json({ok:false,error:'storage_unavailable'},503)}
@@ -49,7 +61,7 @@ export async function onRequestPost({request,env,context,data:requestData}){
   // Exclude the reporting device from its own nearby push notification.
   const ownPushEndpoint=typeof data.ownPushEndpoint==='string'?data.ownPushEndpoint:'';
   const ownPushEndpointHash=ownPushEndpoint&&ownPushEndpoint.length<2048&&/^https:\/\//i.test(ownPushEndpoint)?await tokenHash(ownPushEndpoint):null;
-  await kv.put(keyPrefix+id,JSON.stringify(stored),{expirationTtl:7200});
+  await kv.put(keyPrefix+id,JSON.stringify(stored),{expirationTtl:7200,metadata:{createdAt:now}});
   await kv.put('community:user:history:'+user.id+':'+id,JSON.stringify({id,createdAt:now,address:point.address,type:point.type,lat:point.lat,lng:point.lng,status:'active'}),{expirationTtl:60*60*24*90});
   await kv.put('community:user:seen:'+user.id,JSON.stringify({id:user.id,email:String(user.email||''),displayName:point.displayName,lastReportAt:now}),{expirationTtl:60*60*24*90});
   await kv.put(ipKey,id,{expirationTtl:120});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {onRequestDelete,onRequestPost} from '../functions/api/community-parking.js';
+import {onRequestDelete,onRequestPost,onRequestGet} from '../functions/api/community-parking.js';
 
 const env={SUPABASE_URL:'https://rotapark-test.supabase.co',SUPABASE_ANON_KEY:'test-anon-key',ISPARK_SNAPSHOTS:{put:async()=>{},get:async()=>null}};
 const originalFetch=globalThis.fetch;
@@ -67,4 +67,13 @@ test('account hourly quota applies across IP addresses',async()=>{
   }
   assert.equal(values.get('community:hour:user:quota-test-user'),'5');
  }finally{globalThis.fetch=previousFetch}
+});
+
+test('listing preserves legacy reports and skips older ranked values',async()=>{
+ const now=Date.now(),reads=[];
+ const entries=Array.from({length:300},(_,i)=>({name:'p'+i,metadata:{createdAt:now-i}}));
+ entries.push({name:'legacy'});
+ const kv={list:async()=>({keys:entries,list_complete:true}),get:async name=>{reads.push(name);return {id:name,lat:39,lng:32,createdAt:name==='legacy'?now+1:now-Number(name.slice(1)),expiresAt:now+10000,ownerId:'private',ownerTokenHash:'private'}}};
+ const response=await onRequestGet({request:new Request('https://example.test/api/community-parking'),env:{ISPARK_SNAPSHOTS:kv}});
+ assert.equal(response.status,200);const {points}=await response.json();assert.equal(points.length,150);assert.equal(points[0].id,'legacy');assert.equal(points[149].id,'p148');assert.equal(reads.length,151);assert.equal(points[0].ownerId,undefined);assert.equal(points[0].ownerTokenHash,undefined);
 });
