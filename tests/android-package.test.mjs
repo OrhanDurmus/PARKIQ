@@ -12,7 +12,8 @@ test('Android package isolates STAGING, resolves legal routes and keeps runtime 
     mkdirSync(join(root,'scripts'));
     copyFileSync(new URL('../scripts/prepare-mobile.cjs',import.meta.url),join(root,'scripts/prepare-mobile.cjs'));
     put('capacitor.config.json',JSON.stringify({appId:'tr.com.rotapark.app'}));
-    put('index.html','<head></head><a href="/gizlilik/">Gizlilik</a><a href="/staff/">Staff</a><a href="/hesap-silme/?from=app">Hesap silme</a>');
+    put('index.html','<head></head><a href="/gizlilik/">Gizlilik</a><a href="/diagnostics.html">Debug</a><a href="/ses-testi.html">Voice test</a><a href="/staff/">Staff</a><a href="/hesap-silme/?from=app">Hesap silme</a>');
+    put('diagnostics.html','debug'); put('ses-testi.html','voice test');
     put('gizlilik/index.html','<head></head>'); put('hesap-silme/index.html','<head></head>');
     put('src/preview-rpc.mjs','export const enabled=true;');
     put('ops/preview/internal.json','{}'); put('repositories/internal.js',''); put('package-lock.json','{}');
@@ -23,6 +24,8 @@ test('Android package isolates STAGING, resolves legal routes and keeps runtime 
     }
     const result=run('https://rotapark-staging.pages.dev'); assert.equal(result.status,0,result.stderr);
     const html=readFileSync(join(root,'www/index.html'),'utf8');
+    assert.doesNotMatch(html,/diagnostics\.html|ses-testi\.html/);
+    for(const file of ['diagnostics.html','ses-testi.html']) assert.equal(existsSync(join(root,'www',file)),false,file);
     assert.match(html,/data-api-origin="https:\/\/rotapark-staging\.pages\.dev"/);
     assert.ok(html.includes('href="/gizlilik/index.html"'));
     assert.ok(html.includes('href="https://staging-rotapark-unified.rotapark-staging.pages.dev/hesap-silme/?from=app"'));
