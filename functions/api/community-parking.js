@@ -27,7 +27,7 @@ export async function onRequestGet({request,env}){
 export async function onRequestPost({request,env,context,data:requestData}){
  const kv=store(env);if(!kv?.put||!kv?.get)return json({ok:false,error:'not_configured'},503);
  const length=Number(request.headers.get('content-length')||0);if(length>2500)return json({ok:false,error:'too_large'},413);
- let data;try{const raw=await request.text();if(raw.length>2500)return json({ok:false,error:'too_large'},413);data=JSON.parse(raw)}catch{return json({ok:false,error:'invalid_json'},400)}
+ let data;try{const raw=await request.text();if(raw.length>2500)return json({ok:false,error:'too_large'},413);data=JSON.parse(raw);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('invalid body')}catch{return json({ok:false,error:'invalid_json'},400)}
  const lat=Number(data.lat),lng=Number(data.lng),note=String(data.note||'').trim(),address=String(data.address||'').trim(),ownerToken=data.ownerToken,displayName=String(data.displayName||'').trim();
  if(!tokenValid(ownerToken)||!validCoord(lat,lng)||note.length>160||address.length>200||displayName.length>32||/[<>\x00-\x1f\x7f]/.test(displayName)||!['space','no_space'].includes(data.type))return json({ok:false,error:'invalid_report'},400);
  const user=await authenticatedUser(request,env);if(!user)return json({ok:false,error:'login_required'},401);
@@ -37,10 +37,12 @@ export async function onRequestPost({request,env,context,data:requestData}){
  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
  // Short cooldown plus hourly quota. KV is eventually consistent; these are soft abuse limits.
  const ipKey='community:rate:'+ip, hourKey='community:hour:'+ip;
+ const userHourKey='community:hour:user:'+user.id;
  try{
   if(await kv.get(ipKey))return json({ok:false,error:'rate_limited',retryAfterSeconds:120},429);
   const hourly=Number(await kv.get(hourKey)||0);
-  if(hourly>=5)return json({ok:false,error:'hourly_limit'},429);
+  const userHourly=Number(await kv.get(userHourKey)||0);
+  if(hourly>=5||userHourly>=5)return json({ok:false,error:'hourly_limit'},429);
   const id=crypto.randomUUID(),now=Date.now();
   const point={id,lat:Math.round(lat*1e5)/1e5,lng:Math.round(lng*1e5)/1e5,type:data.type,note,address,displayName:displayName||'ROTAPARK kullanıcısı',verifiedAccount:true,createdAt:now,expiresAt:now+2*60*60*1000};
   const stored={...point,ownerId:user.id,ownerTokenHash:await tokenHash(ownerToken)};
@@ -52,6 +54,7 @@ export async function onRequestPost({request,env,context,data:requestData}){
   await kv.put('community:user:seen:'+user.id,JSON.stringify({id:user.id,email:String(user.email||''),displayName:point.displayName,lastReportAt:now}),{expirationTtl:60*60*24*90});
   await kv.put(ipKey,id,{expirationTtl:120});
   await kv.put(hourKey,String(hourly+1),{expirationTtl:3600});
+  await kv.put(userHourKey,String(userHourly+1),{expirationTtl:3600});
   if(point.type==='space'&&env.NEARBY_PUSH_QUEUE?.send){
    // One lightweight enqueue per report. Queue consumer fans out with paginated D1 queries.
    try{

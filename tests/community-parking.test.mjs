@@ -53,3 +53,18 @@ test('only the authenticated owner may delete an account-owned street report', a
   globalThis.fetch = previousFetch;
  }
 });
+
+test('account hourly quota applies across IP addresses',async()=>{
+ const previousFetch=globalThis.fetch;
+ const values=new Map();
+ const localEnv={...env,ISPARK_SNAPSHOTS:{get:async key=>values.get(key)??null,put:async(key,value)=>values.set(key,value)}};
+ globalThis.fetch=async url=>Response.json(url.includes('/auth/v1/user')?{id:'quota-test-user'}:false);
+ try{
+  for(let i=0;i<6;i++){
+   const request=new Request('https://rotapark.test/api/community-parking',{method:'POST',headers:{Authorization:'Bearer test-session','CF-Connecting-IP':'192.0.2.'+(i+1)},body:JSON.stringify({lat:39.9334,lng:32.8597,type:'space',ownerToken:'a'.repeat(64)})});
+   const result=await onRequestPost({request,env:localEnv});
+   assert.equal(result.status,i<5?201:429);
+  }
+  assert.equal(values.get('community:hour:user:quota-test-user'),'5');
+ }finally{globalThis.fetch=previousFetch}
+});
