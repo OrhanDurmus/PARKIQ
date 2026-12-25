@@ -4,7 +4,9 @@ const root = path.resolve(__dirname, '..');
 const main = path.join(root, 'android/app/src/main');
 const java = path.join(main, 'java/tr/com/rotapark/app');
 const activity = path.join(java, 'MainActivity.java');
-fs.copyFileSync(path.join(__dirname, 'android-native/RotaparkAuth.java'), path.join(java, 'RotaparkAuth.java'));
+const {select,renderAuth}=require('./android-build-profile.cjs');
+const profile=select();
+fs.writeFileSync(path.join(java,'RotaparkAuth.java'),renderAuth(fs.readFileSync(path.join(__dirname,'android-native/RotaparkAuth.java'),'utf8'),profile));
 fs.copyFileSync(path.join(__dirname, 'android-native/RotaparkSpeech.java'), path.join(java, 'RotaparkSpeech.java'));
 
 const activitySource = fs.readFileSync(activity, 'utf8');
@@ -78,3 +80,10 @@ setGradleSetting(variables, /\bcompileSdkVersion\s*=\s*\d+/, 'compileSdkVersion 
 setGradleSetting(variables, /\btargetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
 setGradleSetting(path.join(android, 'build.gradle'),
   /com\.android\.tools\.build:gradle:[\d.]+/, 'com.android.tools.build:gradle:8.10.1');
+
+// Set release version only after successful profile preflight; staging defaults stay unchanged.
+if(profile.name==='release'){
+ const gradle=path.join(android,'app/build.gradle');
+ setGradleSetting(gradle,/\bversionCode\s+\d+/,'versionCode '+profile.versionCode);
+ setGradleSetting(gradle,/\bversionName\s+["'][^"']+["']/,'versionName "'+profile.versionName+'"');
+}

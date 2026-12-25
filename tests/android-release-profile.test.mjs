@@ -21,3 +21,15 @@ test('missing readiness never passes even if upload is marked allowed',()=>{
  const p=profile();p.release.storeUploadAllowed=true;p.release.versionCode=1;p.release.versionName='1.0';
  delete p.release.readiness;assert.equal(validate(p).length,8);
 });
+
+test('native auth template renders only selected auth and staff hosts',()=>{
+ const {renderAuth,select}=require('../scripts/android-build-profile.cjs');
+ const p=profile(),source=readFileSync(new URL('../scripts/android-native/RotaparkAuth.java',import.meta.url),'utf8');
+ assert.equal(renderAuth(source,p.staging),source);
+ const release=renderAuth(source,p.release);
+ assert.ok(release.includes(new URL(p.release.authOrigin).hostname));
+ assert.ok(release.includes(p.release.browserOrigin+'/staff/'));
+ assert.ok(!release.includes(new URL(p.staging.authOrigin).hostname));
+ assert.throws(()=>select('release'),/Android release blocked/);
+ assert.throws(()=>select('unknown'),/Unknown Android profile/);
+});

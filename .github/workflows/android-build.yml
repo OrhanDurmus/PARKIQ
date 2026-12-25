@@ -13,6 +13,12 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/prepare-mobile.cjs'
+      - 'scripts/prepare-android.cjs'
+      - 'scripts/android-build-profile.cjs'
+      - 'scripts/android-release-preflight.cjs'
+      - 'config/android-profiles.json'
+      - 'src/android-mobile.js'
+      - 'tests/android-package.test.mjs'
       - '.github/workflows/android-build.yml'
 permissions:
   contents: read
@@ -24,6 +30,8 @@ jobs:
     if: github.ref == 'refs/heads/staging/rotapark-unified'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ROTAPARK_ANDROID_PROFILE: staging
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

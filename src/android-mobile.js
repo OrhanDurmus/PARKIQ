@@ -2,8 +2,12 @@
   if (window.Capacitor?.getPlatform() !== 'android' || location.origin !== 'https://localhost') return;
 
   const script = document.currentScript;
+  const profile = script.dataset.profile || 'staging';
+  const origins = {staging:'https://rotapark-staging.pages.dev',release:'https://api.rotapark.com.tr'};
+  const authOrigins = {staging:'https://dwlphvkcmvuroljxcdnq.supabase.co',release:'https://ipnvolosinwseweiqiji.supabase.co'};
+  if (!Object.hasOwn(origins,profile)) return;
   const api = new URL(script.dataset.apiOrigin);
-  if (api.origin !== 'https://rotapark-staging.pages.dev' || api.username || api.password || api.pathname !== '/' || api.search || api.hash) return;
+  if (api.origin !== origins[profile] || api.username || api.password || api.pathname !== '/' || api.search || api.hash) return;
   const callback = 'tr.com.rotapark.app://auth/callback';
   const pendingKey = 'rotapark.android.auth.pending';
   const native = (method, args) => window.Capacitor.nativePromise('RotaparkAuth', method, args);
@@ -20,7 +24,7 @@
       cancel();
     } else {
       const timer = setTimeout(() => {
-        controller.abort(new DOMException('STAGING isteği zaman aşımına uğradı.', 'TimeoutError'));
+        controller.abort(new DOMException('Sunucu isteği zaman aşımına uğradı.', 'TimeoutError'));
       }, apiTimeoutMs);
       caller.addEventListener('abort', cancel, { once: true });
       controller.signal.addEventListener('abort', () => {
@@ -53,11 +57,11 @@
     }).catch(error => {
       if (signal.aborted) {
         if (signal.reason?.name === 'TimeoutError') {
-          throw new DOMException('STAGING isteği zaman aşımına uğradı. Yeniden deneyin.', 'TimeoutError');
+          throw new DOMException('Sunucu isteği zaman aşımına uğradı. Yeniden deneyin.', 'TimeoutError');
         }
         throw signal.reason || error;
       }
-      throw new DOMException('STAGING sunucusuna bağlanılamadı. İnternet bağlantınızı kontrol edin.',
+      throw new DOMException('ROTAPARK sunucusuna bağlanılamadı. İnternet bağlantınızı kontrol edin.',
         'RotaparkConnectionError');
     });
     const contentType = response.headers.get('Content-Type') || '';
@@ -69,7 +73,7 @@
       );
     }
     if (/^(?:text\/html|application\/xhtml\+xml)(?:\s*;|\s*$)/i.test(contentType)) {
-      throw new DOMException('STAGING sunucusu beklenmeyen bir sayfa döndürdü. Yeniden deneyin.',
+      throw new DOMException('ROTAPARK sunucusu beklenmeyen bir sayfa döndürdü. Yeniden deneyin.',
         'RotaparkUnexpectedResponse');
     }
     return response;
@@ -115,6 +119,7 @@
   };
 
   window.rotaparkAndroidAuth = Object.freeze({
+    profile,
     redirectTo: callback,
     expectCallback(next) {
       const theme = new URL(location.href).searchParams.get('theme');
@@ -125,7 +130,7 @@
     },
     async open(url, authOrigin) {
       const target = new URL(url);
-      if (target.protocol !== 'https:' || target.origin !== new URL(authOrigin).origin ||
+      if (target.protocol !== 'https:' || target.origin !== authOrigins[profile] || target.origin !== new URL(authOrigin).origin ||
           target.pathname !== '/auth/v1/authorize' || target.username || target.password) {
         throw new Error('Geçersiz giriş adresi.');
       }
