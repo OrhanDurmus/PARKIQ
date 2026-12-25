@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {onRequestDelete,onRequestPost,onRequestGet} from '../functions/api/community-parking.js';
+import {onRequestDelete,onRequestPost,onRequestGet,reserveCommunityQuota} from '../functions/api/community-parking.js';
 
-const env={SUPABASE_URL:'https://rotapark-test.supabase.co',SUPABASE_ANON_KEY:'test-anon-key',ISPARK_SNAPSHOTS:{put:async()=>{},get:async()=>null}};
+const mockDB={prepare:()=>({bind:()=>({run:async()=>({success:true,meta:{changes:1}})})})};
+const env={DB:mockDB,SUPABASE_URL:'https://rotapark-test.supabase.co',SUPABASE_ANON_KEY:'test-anon-key',ISPARK_SNAPSHOTS:{put:async()=>{},get:async()=>null}};
 const originalFetch=globalThis.fetch;
 async function attempt(lat,lng,displayName='Test'){
  globalThis.fetch=async(url)=>new Response(url.includes('/auth/v1/user')?JSON.stringify({id:'test-user',email:'private-alias@example.test',user_metadata:{full_name:'Private OAuth Name'}}):'false',{status:200,headers:{'Content-Type':'application/json'}});
@@ -76,4 +77,14 @@ test('listing preserves legacy reports and skips older ranked values',async()=>{
  const kv={list:async()=>({keys:entries,list_complete:true}),get:async name=>{reads.push(name);return {id:name,lat:39,lng:32,createdAt:name==='legacy'?now+1:now-Number(name.slice(1)),expiresAt:now+10000,ownerId:'private',ownerTokenHash:'private'}}};
  const response=await onRequestGet({request:new Request('https://example.test/api/community-parking'),env:{ISPARK_SNAPSHOTS:kv}});
  assert.equal(response.status,200);const {points}=await response.json();assert.equal(points.length,150);assert.equal(points[0].id,'legacy');assert.equal(points[149].id,'p148');assert.equal(reads.length,151);assert.equal(points[0].ownerId,undefined);assert.equal(points[0].ownerTokenHash,undefined);
+});
+
+test('atomic quota uses one conditional insert and denies when no row inserted',async()=>{
+ const statements=[];
+ const db={prepare:sql=>({bind:(...args)=>({run:async()=>{statements.push({sql,args});return {success:true,meta:{changes:0}}}})})};
+ assert.equal(await reserveCommunityQuota(db,'private-account',3600001),false);
+ assert.equal(statements.length,2);
+ assert.match(statements[1].sql,/INSERT INTO .* SELECT .* WHERE \(SELECT COUNT\(\*\)/);
+ assert.match(statements[1].args[0],/^[a-f0-9]{64}$/);
+ assert.equal(statements[1].args[0],statements[1].args[2]);
 });

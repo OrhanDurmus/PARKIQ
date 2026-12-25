@@ -9,6 +9,14 @@ const validCoord=(lat,lng)=>Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=35.
 const store=env=>env?.ISPARK_SNAPSHOTS;
 const tokenValid=t=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t);
 const tokenHash=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+// Atomic rolling account quota. Store only a hashed account identifier and time.
+export async function reserveCommunityQuota(db,userId,now){
+ const account=await tokenHash('community-quota:v1:'+userId);
+ await db.prepare('DELETE FROM community_report_quota WHERE created_at<=?').bind(now-3600000).run();
+ const result=await db.prepare('INSERT INTO community_report_quota (account_hash,created_at) SELECT ?,? WHERE (SELECT COUNT(*) FROM community_report_quota WHERE account_hash=? AND created_at>?)<5').bind(account,now,account,now-3600000).run();
+ if(result.success!==true||!Number.isInteger(result.meta?.changes))throw Error('quota unavailable');
+ return result.meta.changes===1;
+}
 export async function onRequestGet({request,env}){
  const kv=store(env);if(!kv?.list||!kv?.get)return json({ok:false,error:'not_configured'},503);
  try{
@@ -55,6 +63,8 @@ export async function onRequestPost({request,env,context,data:requestData}){
   const hourly=Number(await kv.get(hourKey)||0);
   const userHourly=Number(await kv.get(userHourKey)||0);
   if(hourly>=5||userHourly>=5)return json({ok:false,error:'hourly_limit'},429);
+  if(!env.DB?.prepare)return json({ok:false,error:'quota_unavailable'},503);
+  if(!await reserveCommunityQuota(env.DB,user.id,Date.now()))return json({ok:false,error:'hourly_limit'},429);
   const id=crypto.randomUUID(),now=Date.now();
   const point={id,lat:Math.round(lat*1e5)/1e5,lng:Math.round(lng*1e5)/1e5,type:data.type,note,address,displayName:displayName||'ROTAPARK kullanıcısı',verifiedAccount:true,createdAt:now,expiresAt:now+2*60*60*1000};
   const stored={...point,ownerId:user.id,ownerTokenHash:await tokenHash(ownerToken)};
