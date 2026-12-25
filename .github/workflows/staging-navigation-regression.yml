@@ -24,3 +24,6 @@ jobs:
         run: node scripts/check-staff-pages.cjs
       - name: Run application, navigation and management regressions
         run: node --test tests/*.test.mjs
+      - name: Verify deployed STAGING community API (read only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/staging/rotapark-unified'
+        run: node scripts/staging-community-smoke.mjs
