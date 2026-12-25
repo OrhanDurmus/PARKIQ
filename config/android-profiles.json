@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "applicationId": "tr.com.rotapark.app",
+  "staging": {
+    "apiOrigin": "https://rotapark-staging.pages.dev",
+    "authOrigin": "https://dwlphvkcmvuroljxcdnq.supabase.co",
+    "browserOrigin": "https://staging-rotapark-unified.rotapark-staging.pages.dev",
+    "storeUploadAllowed": false
+  },
+  "release": {
+    "apiOrigin": "https://api.rotapark.com.tr",
+    "authOrigin": "https://ipnvolosinwseweiqiji.supabase.co",
+    "browserOrigin": "https://www.rotapark.com.tr",
+    "versionCode": null,
+    "versionName": null,
+    "storeUploadAllowed": false,
+    "readiness": {
+      "apiDnsVerified": false,
+      "nativeCorsVerified": false,
+      "authCallbacksVerified": false,
+      "emailLoginVerified": false,
+      "accountDeletionVerified": false,
+      "previewIsolationVerified": false,
+      "signingVerified": false,
+      "physicalDeviceVerified": false
+    }
+  }
+}

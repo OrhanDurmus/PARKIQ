@@ -1,0 +1,6 @@
+# Android release profile — 2026-12-25
+The STAGING build remains unchanged and unsigned AAB artifacts are not for Play. 
+config/android-profiles.json records separate fixed origin sets. Release API is a proposed hostname, not deployed: DNS is absent. Production auth host was read from the Cloudflare configuration. The browser origin is an existing Production domain, but legal/account route behavior has not been accepted.
+Run node scripts/android-release-preflight.cjs to enumerate blockers; nonzero exit is intentional. This is a configuration readiness gate, not a signed build workflow or live verification. Boolean entries must only be updated after recorded evidence, not to bypass failures.
+Remaining implementation: wire release-only generation to the JS bridge and Java auth plugin; verify production native CORS, OAuth redirect ownership, email OTP, deletion URL, staff routing and preview isolation. Implement separate signing workflow only after key custody and Play account are established. Select version code against existing Play records. Real-device testing and privacy declarations remain required.
+No Production DNS, database, main branch or store changes authorized by this file.
