@@ -26,23 +26,24 @@ function trustedCheckpoint(row,now){
 }
 const signature=row=>[row.attempt,row.ok,row.state,row.token].join('|');
 export async function readPreviewErasureProof(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now}={}){
+ const rejected=reason=>{console.warn('rp_preview_proof_rejected',reason);return null;};
  try{
- if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==previewProject||!env.SUPABASE_ANON_KEY||!env.DB?.withSession)return null;
+ if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==previewProject||!env.SUPABASE_ANON_KEY||!env.DB?.withSession)return rejected('config_or_session');
  const db=env.DB.withSession('first-primary');
  const current=()=>db.prepare("SELECT attempt,ok,state,token FROM rp_sync_v1 WHERE id=1").first();
  const initial=await current();
- if(!trustedCheckpoint(initial,clock()))return null;
+ if(!trustedCheckpoint(initial,clock()))return rejected('checkpoint_initial');
  const upstream=await fetcher(previewProject+'/rest/v1/rpc/rp_preview_sync_snapshot',{
   method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
   headers:{apikey:env.SUPABASE_ANON_KEY,'Content-Type':'application/json','Cache-Control':'no-store, no-cache, max-age=0','x-rp-proof':initial.token},body:'{}'
  });
- if(!upstream.ok||Number(upstream.headers.get('Age')||'0')!==0||/^(HIT|STALE|UPDATING)$/i.test(upstream.headers.get('CF-Cache-Status')||''))return null;
+ if(!upstream.ok||Number(upstream.headers.get('Age')||'0')!==0||/^(HIT|STALE|UPDATING)$/i.test(upstream.headers.get('CF-Cache-Status')||''))return rejected('upstream_status_or_cache');
  const proof=await upstream.json();
- if(!Array.isArray(proof)||proof.length<1||proof.length>limit)return null;
+ if(!Array.isArray(proof)||proof.length<1||proof.length>limit)return rejected('upstream_shape');
  const expected=new Map();
  for(const item of proof){
   if(!item||typeof item.r!=='string'||!uuid.test(item.r)||!validDigest(item.d)||
-     !Number.isSafeInteger(item.t)||item.t<1||item.t>Math.ceil(clock()/1000)||expected.has(item.r))return null;
+     !Number.isSafeInteger(item.t)||item.t<1||item.t>Math.ceil(clock()/1000)||expected.has(item.r))return rejected('upstream_item');
   expected.set(item.r,item.d);
  }
  const batch=await db.batch([
@@ -51,18 +52,18 @@ export async function readPreviewErasureProof(env,{fetcher=(input,init)=>fetch(i
  ]);
  const latest=batch?.[0]?.results?.[0],rows=batch?.[1]?.results;
  if(!trustedCheckpoint(latest,clock())||signature(latest)!==signature(initial)||
-    !Array.isArray(rows)||rows.length!==expected.size)return null;
+    !Array.isArray(rows)||rows.length!==expected.size)return rejected('checkpoint_changed_or_count');
  for(const row of rows){
   if(!row||!expected.has(row.receipt)||expected.get(row.receipt)!==row.digest||
      !Number.isSafeInteger(row.started)||row.started<1||!Number.isSafeInteger(row.finished)||
-     row.finished<row.started||row.finished*1000>clock())return null;
+     row.finished<row.started||row.finished*1000>clock())return rejected('ledger_mismatch');
   expected.delete(row.receipt);
  }
- if(expected.size!==0)return null;
+ if(expected.size!==0)return rejected('ledger_unmatched');
  const manifest=rows.map(({receipt,digest})=>`${receipt}:${digest??'-'}`).sort().join('\n');
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(manifest));
  return {token:initial.token,manifest:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')};
- }catch{return null;}
+ }catch{return rejected('exception');}
 }
 export async function verifyPreviewErasure(env,options){
  return Boolean(await readPreviewErasureProof(env,options));
