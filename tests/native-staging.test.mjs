@@ -11,7 +11,7 @@ function fixture(){
  const env={SUPABASE_URL:previewProject,SUPABASE_ANON_KEY:'fixture',DB:{withSession(mode){assert.equal(mode,'first-primary');return {prepare:q=>({first:()=>row}),batch:async()=>[{results:[row]},{results:[{receipt:id,digest:null,started:s-2,finished:s-1}]}]}}}};
  const opts={clock:()=>now,fetcher:async()=>{reads++;return Response.json([{r:id,d:null,t:s-1}])}};
  const run=(path,method='GET',headers={Origin:nativeOrigin},next)=>guardNativeStaging({request:new Request('https://'+nativeStagingHost+path,{method,headers,...(method==='POST'?{body:'{}'}:{})}),env,data:{},next:()=>{calls++;return next?next():Response.json({ok:true})}},opts);
- return {env,run,calls:()=>calls,reads:()=>reads};
+ return {env,run,row,opts,calls:()=>calls,reads:()=>reads};
 }
 test('native QA read requires verified isolated D1 and sends exclusive CORS',async()=>{
  const f=fixture(),r=await f.run('/api/auth-config');
@@ -52,4 +52,17 @@ test('native RPC handler alone rejects management methods and wrong origin',asyn
   const response=await rpc({request:new Request('https://'+nativeStagingHost+'/api/preview-rpc?name='+name,{method:'POST',headers:{Origin:origin,Authorization:'Bearer fixture'},body:'{}'}),env:{},data:{}});
   assert.ok([403,404].includes(response.status));
  }
+});
+
+test('anonymous public read retries a refreshing checkpoint then verifies proof',async()=>{
+ const f=fixture();f.row.state='closed';let sleeps=0;f.opts.sleep=async()=>{sleeps++;f.row.state='verified';};
+ assert.equal((await f.run('/api/community-parking')).status,200);assert.equal(sleeps,1);assert.equal(f.calls(),1);assert.equal(f.reads(),1);
+});
+test('persistent closed checkpoint remains closed after two retries',async()=>{
+ const f=fixture();f.row.state='closed';let sleeps=0;f.opts.sleep=async()=>{sleeps++;};
+ assert.equal((await f.run('/api/community-parking')).status,503);assert.equal(sleeps,2);assert.equal(f.calls(),0);
+});
+test('authenticated read does not retry a closed checkpoint',async()=>{
+ const f=fixture();f.row.state='closed';f.opts.sleep=async()=>{throw Error('unexpected retry');};
+ assert.equal((await f.run('/api/member-access','GET',{Origin:nativeOrigin,Authorization:'Bearer fixture'})).status,503);assert.equal(f.calls(),0);
 });

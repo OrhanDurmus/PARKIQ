@@ -47,7 +47,20 @@ export async function guardNativeStaging(ctx,options){
  if(isAccount&&!/^Bearer \S+$/.test(request.headers.get('Authorization')||''))return cors(fail(401,'login_required'));
  // Always check the actual D1 + Supabase checkpoint before touching isolated data,
  // including anonymous reads; a misbound staging environment must fail closed.
- const proof=await readPreviewErasureProof(env,options);
+ let reason;
+ const proofOptions={...options,onReject:value=>{reason=value;}};
+ let proof=await readPreviewErasureProof(env,proofOptions);
+ // A scheduled checkpoint refresh can briefly close the gate. Retry only
+ // anonymous public reads and only for checkpoint failures; never bypass proof.
+ if(!proof&&isPublic&&!request.headers.has('Authorization')&&['checkpoint_initial','checkpoint_changed_or_count'].includes(reason)){
+  const sleep=options?.sleep??(ms=>new Promise(resolve=>setTimeout(resolve,ms)));
+  for(const delay of [1000,2000]){
+   await sleep(delay);
+   reason=undefined;
+   proof=await readPreviewErasureProof(env,proofOptions);
+   if(proof||!['checkpoint_initial','checkpoint_changed_or_count'].includes(reason))break;
+  }
+ }
  if(!proof)return cors(gateClosed());
  if(data)data.previewErasureProof=proof;
  const response=await next();

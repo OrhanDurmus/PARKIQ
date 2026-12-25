@@ -25,8 +25,8 @@ function trustedCheckpoint(row,now){
  typeof row.token==='string'&&/^[a-f0-9-]{72}$/.test(row.token);
 }
 const signature=row=>[row.attempt,row.ok,row.state,row.token].join('|');
-export async function readPreviewErasureProof(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now}={}){
- const rejected=reason=>{console.warn('rp_preview_proof_rejected',reason);return null;};
+export async function readPreviewErasureProof(env,{fetcher=(input,init)=>fetch(input,init),clock=Date.now,onReject=()=>{}}={}){
+ const rejected=reason=>{console.warn('rp_preview_proof_rejected',reason);onReject(reason);return null;};
  try{
  if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==previewProject||!env.SUPABASE_ANON_KEY||!env.DB?.withSession)return rejected('config_or_session');
  const db=env.DB.withSession('first-primary');
