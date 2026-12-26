@@ -18,9 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Audit legacy navigation asset dependencies
+      - name: Prevent retired navigation assets from returning
         run: |
-          git grep -nE 'nav-b-design\.js|navigation-voice\.js|RotaParkVoice' -- '*.html' '*.js' '*.mjs' '*.cjs' '*.css' '*.json' ':!nav-b-design.js' ':!navigation-voice.js' || test "$?" -eq 1
+          test ! -e nav-b-design.js
+          test ! -e navigation-voice.js
+          if git grep -nE 'nav-b-design\.js|navigation-voice\.js|RotaParkVoice' -- '*.html' '*.js' '*.mjs' '*.cjs' '*.css' '*.json' ':!tests/**'; then exit 1; else test "$?" -eq 1; fi
       - name: Check inline and external JavaScript
         run: node scripts/check-js-syntax.cjs
       - name: Check management page scripts
