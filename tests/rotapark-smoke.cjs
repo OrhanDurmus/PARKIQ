@@ -6,7 +6,7 @@ const checks = [
   ['Search input', /id=["']q["']/],
   ['Parking search control', /id=["']parking["']/],
   ['Map container', /id=["']map["']/],
-  ['Navigation status', /id=["']routeStatus["']/],
+  ['External navigation settings', /id=["']rpExternalNavSettings["']/],
   ['Nearby parking list', /id=["']nearestFive["']/],
   ['Support section', /id=["']contactSupport["']/],
   ['Official support email', /mailto:info@rotapark\.com\.tr/],
@@ -27,16 +27,16 @@ assert.match(html, /if\(zoom>=16\)\{groups\.set\(point,\[point\]\);continue\}\s*
 assert.doesNotMatch(html, /parkingLayer\.clearLayers\(/, 'Visible parking markers must survive a redraw');
 console.log('PASS Map and parking performance regression checks');
 
-// Preserve navigation guard and popup metadata behavior during future refactors.
-assert.match(html, /map\.on\('moveend',[\s\S]*?routeWatch===null&&![\s\S]*?navigation-active/, 'Map move redraw must pause during navigation');
-assert.match(html, /map\.on\('zoomend',[\s\S]*?routeWatch===null&&![\s\S]*?navigation-active/, 'Map zoom redraw must pause during navigation');
+// Preserve external navigation and popup metadata behavior.
 assert.match(html, /const availabilityText=availability\(e\),capacityText=capacityInfo\(e\),hoursText=hoursInfo\(e\)/, 'Popup metadata should be evaluated once');
 assert.match(html, /detailButton\.onclick=\(\)=>showDetails\(e\)/, 'Parking popup details action must remain available');
 assert.match(html, /link\.onclick=\(\)=>navigateToParking\(e\.lat,e\.lng,e\.name\|\|'Otopark'\)/, 'Parking popup route action must remain available');
-console.log('PASS Navigation guard and parking popup regression checks');
+console.log('PASS External navigation and parking popup regression checks');
 
 // Prevent reintroducing the duplicate map refresh path or layer recreation.
 assert.doesNotMatch(html, /zoomRefreshTimer/, 'Separate zoom refresh timer must not return');
 assert.doesNotMatch(html, /map\.removeLayer\(parkingLayer\)/, 'Parking layer must not be detached on redraw');
 assert.doesNotMatch(html, /points\.push\(\.\.\.filtered\)/, 'Parking filtering must not copy a second result array');
 console.log('PASS No duplicate redraw and filtering paths');
+
+assert.doesNotMatch(html, /routeWatch|setupRouting|navigation-voice\.js|nav-b-design\.js/);
