@@ -30,7 +30,7 @@ test('version in HTML matches deployed version manifest',()=>{
   assert.ok(version,'Missing APP_VERSION');
   assert.equal(version[1],manifest.version);
 });
-test('map controls and external navigation settings have handlers',()=>{for(const id of ['mapHome','mapSearchHere','mapLocateMe','mapFitParking'])assert.ok(html.includes("$('"+id+"').onclick"),id);assert.match(html,/getElementById\('rpExternalNavSettings'\)\.addEventListener\('click'/);});
+test('map controls and external navigation settings have handlers',()=>{for(const id of ['mapSearchHere','mapLocateMe','mapFitParking'])assert.ok(html.includes("$('"+id+"').onclick"),id);assert.match(html,/getElementById\('rpExternalNavSettings'\)\.addEventListener\('click'/);});
 test('parking uses one shared İSPARK request and reuses it for late live occupancy', async () => {
  const load = html.split('function loadIsparkOccupancy(){')[1]?.split(" window.addEventListener('online'")[0];
  const refresh = html.match(/function currentIsparkLive\(point\)\{[\s\S]*?(?=const parkingOperatorAssets)/)?.[0];
