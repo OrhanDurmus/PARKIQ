@@ -1,0 +1,19 @@
+name: Production native gateway read-only smoke
+on:
+  push:
+    branches: [staging/rotapark-unified]
+    paths: [scripts/production-native-smoke.mjs, .github/workflows/production-native-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/staging/rotapark-unified'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/production-native-smoke.mjs
