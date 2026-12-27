@@ -37,7 +37,8 @@ export async function guardNativeStaging(ctx,options){
  const role=path==='/api/preview-rpc'&&url.searchParams.getAll('name').length===1&&url.searchParams.get('name')==='rotapark_my_role'&&[...url.searchParams.keys()].length===1;
  const isPublic=method==='GET'&&publicReads.has(path);
  const isAccount=method==='GET'&&accountReads.has(path)||method==='POST'&&role;
- if(!isPublic&&!isAccount)return cors(fail(403,'native_staging_read_only'));
+ const isOtp=method==='POST'&&path==='/api/otp-preflight'&&!url.search&&!request.headers.has('Authorization')&&!request.headers.has('Cookie');
+ if(!isPublic&&!isAccount&&!isOtp)return cors(fail(403,'native_staging_read_only'));
  if(String(env.SUPABASE_URL||'').replace(/\/$/,'')!==previewProject)return cors(gateClosed());
  if(preflight){
   const requested=(request.headers.get('Access-Control-Request-Headers')||'').toLowerCase().split(',').map(v=>v.trim()).filter(Boolean);

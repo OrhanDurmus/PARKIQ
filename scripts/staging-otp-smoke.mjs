@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const base='https://rotapark-staging.pages.dev/api/otp-preflight';
-async function check(body,status){const r=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body,redirect:'manual',signal:AbortSignal.timeout(15000)});assert.equal(r.status,status);assert.match(r.headers.get('Cache-Control')||'',/no-store/);return r.json();}
+async function check(body,status){const r=await fetch(base,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://localhost'},body,redirect:'manual',signal:AbortSignal.timeout(15000)});assert.equal(r.status,status);assert.match(r.headers.get('Cache-Control')||'',/no-store/);return r.json();}
 await check('{',400);
 await check(JSON.stringify({email:'invalid'}),400);
 await check(JSON.stringify({email:'x'.repeat(2100)}),413);
