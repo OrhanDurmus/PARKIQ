@@ -1,6 +1,9 @@
 name: ROTAPARK Android debug build
 on:
   pull_request:
+  push:
+    branches: [staging/rotapark-unified]
+    paths: ['.github/workflows/android-debug.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,13 +27,22 @@ jobs:
           ls "$ANDROID_HOME/platforms"
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
-      - name: Prepare bundled web assets
-        run: npm run mobile:prepare
-      - name: Generate Android project
-        run: npx cap add android
+      - name: Prepare and sync STAGING Android project
+        run: npm run mobile:android:sync
+        env:
+          ROTAPARK_ANDROID_PROFILE: staging
       - name: Compile debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Verify packaged location permissions and native classes
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$AAPT" dump permissions "$APK" | tee apk-permissions.txt
+          grep -F android.permission.ACCESS_COARSE_LOCATION apk-permissions.txt
+          grep -F android.permission.ACCESS_FINE_LOCATION apk-permissions.txt
+          unzip -p "$APK" 'classes*.dex' | strings | grep -F 'Ltr/com/rotapark/app/RotaparkAuth;' > /dev/null
+          sha256sum "$APK" | tee apk-sha256.txt
       - name: Upload test-only APK
         uses: actions/upload-artifact@v4
         with:
