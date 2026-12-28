@@ -40,6 +40,14 @@ export function normalizeIsparkDetail(payload, id, now = Date.now()) {
   return {id, lat, lng, tariff, occupancy};
 }
 
+// Only the dedicated diagnostic hostname records outcomes; no request IDs,
+// coordinates, source bodies, credentials, or raw exceptions are logged.
+function logStagingIsparkDetail(request, outcome) {
+  if (new URL(request.url).hostname === 'otopark-test.rotapark.com.tr') {
+    console.info('rotapark-ispark-detail-probe', outcome);
+  }
+}
+
 const pending = new Map();
 async function getDetail(id, request) {
   const key = new Request(new URL('/api/ispark-detail?id=' + id, request.url));
@@ -48,11 +56,35 @@ async function getDetail(id, request) {
     const saved = await cache?.match(key);
     if (saved) return await saved.json();
   } catch { /* an edge cache failure must not block the source */ }
-  const response = await fetch(SOURCE + '?id=' + id, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(4500)});
-  if (!response.ok) throw new Error('İBB unavailable');
-  const payload = await response.json();
-  const detail = normalizeIsparkDetail(payload, id);
-  if (!detail) return null;
+  const started = Date.now();
+  const signal = AbortSignal.timeout(4500);
+  let stage = 'connect', upstreamStatus = null, detail;
+  try {
+    const response = await fetch(SOURCE + '?id=' + id, {headers: {Accept: 'application/json'}, signal});
+    upstreamStatus = response.status;
+    if (!response.ok) {
+      stage = 'http';
+      throw new Error('İBB unavailable');
+    }
+    stage = 'read';
+    const body = await response.text();
+    stage = 'parse';
+    const payload = JSON.parse(body);
+    stage = 'validate';
+    detail = normalizeIsparkDetail(payload, id);
+  } catch (error) {
+    const reason = signal.aborted || error?.name === 'TimeoutError' ? 'timeout'
+      : stage === 'http' ? 'upstream_http_error'
+      : stage === 'parse' ? 'invalid_json'
+      : stage === 'validate' ? 'invalid_record' : 'network_error';
+    logStagingIsparkDetail(request, {stage, reason, upstreamStatus, elapsedMs: Date.now() - started});
+    throw error;
+  }
+  if (!detail) {
+    logStagingIsparkDetail(request, {stage, reason: 'unverified_facility', upstreamStatus, elapsedMs: Date.now() - started});
+    return null;
+  }
+  logStagingIsparkDetail(request, {stage, reason: 'ok', upstreamStatus, elapsedMs: Date.now() - started});
   try {
     await cache?.put(key, Response.json(detail, {headers: {'Cache-Control': 'public, max-age=60'}}));
   } catch { /* the next request may retry without cache */ }

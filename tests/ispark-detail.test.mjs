@@ -74,3 +74,33 @@ test('detail panel displays source time and fee together, drops stale or mismatc
   assert.match(wrong.availability.textContent,/Doluluk bilinmiyor/);
   assert.equal(wrong.price.textContent,undefined);
 });
+
+test('only the dedicated test host logs bounded failure stages without changing the response', async t => {
+  const log=t.mock.method(console,'info',()=>{});
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.endsWith('1001'))throw new DOMException('private upstream message','TimeoutError');
+    if(url.endsWith('1002'))return new Response('private upstream body',{status:403});
+    if(url.endsWith('1003'))return new Response('private upstream body');
+    if(url.endsWith('1004'))throw new TypeError('private network error');
+    return Response.json([row]);
+  });
+  const call=(id,host='otopark-test.rotapark.com.tr')=>onRequestGet({
+    request:new Request('https://'+host+'/api/ispark-detail?id='+id)
+  });
+  for(const id of ['1001','1002','1003','1004']){
+    const response=await call(id);
+    assert.equal(response.status,503);
+    assert.deepEqual(await response.json(),{error:'source_unavailable'});
+  }
+  assert.equal((await call('1005')).status,404);
+  assert.equal((await call('2338')).status,200);
+  assert.equal((await call('1001','www.rotapark.com.tr')).status,503);
+  const results=log.mock.calls.map(call=>call.arguments[1]);
+  assert.deepEqual(results.map(({stage,reason,upstreamStatus})=>[stage,reason,upstreamStatus]),[
+    ['connect','timeout',null],['http','upstream_http_error',403],
+    ['parse','invalid_json',200],['connect','network_error',null],
+    ['validate','unverified_facility',200],['validate','ok',200]
+  ]);
+  assert.ok(results.every(x=>Number.isFinite(x.elapsedMs)));
+  assert.doesNotMatch(JSON.stringify(results),/private|2338|https|otopark\.com/);
+});
