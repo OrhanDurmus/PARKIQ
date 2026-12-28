@@ -1,32 +1,8 @@
 // Read-only staging pilot. The source-measurement timestamp, never fetch time, determines freshness.
 const HOSTS = new Set(['staging-ispark-live-pilot.rotapark-staging.pages.dev', 'otopark-test.rotapark.com.tr']);
-const SOURCE = 'https://api.ibb.gov.tr/ispark/ParkDetay';
-const SITES = new Map([['2338', [41.0563, 28.9941]], ['1655', [40.9899, 29.0217]], ['1466', [40.8789, 29.2342]]]);
-const MAX_AGE = 15 * 60_000;
+import {SOURCE,SITES,MAX_AGE,readMeasurement} from '../../src/ispark-live-pilot.js';
+export {readMeasurement};
 const TIMEOUT = 12_000;
-const asNumber = v => typeof v === 'number' || (typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v.trim())) ? Number(v) : NaN;
-
-function measurementTime(value) {
-  const m = /^(\d\d)\.(\d\d)\.(\d{4}) (\d\d):(\d\d):(\d\d)$/.exec(String(value ?? '').trim());
-  if (!m) return NaN;
-  const [, day, month, year, hour, minute, sec] = m;
-  const local = `${year}-${month}-${day}T${hour}:${minute}:${sec}`;
-  const stamp = Date.parse(local + '+03:00');
-  return Number.isFinite(stamp) && new Date(stamp+10_800_000).toISOString().slice(0,19)===local ? stamp : NaN;
-}
-
-export function readMeasurement(payload,id,now=Date.now()) {
-  const site = SITES.get(id);
-  if(!site || !Array.isArray(payload) || payload.length!==1) return null;
-  const item=payload[0];
-  if(!item || String(item.parkID)!==id || typeof item.parkName!=='string' || !item.parkName.trim()) return null;
-  const [lat,lng]=site, distance=Math.hypot((lat-asNumber(item.lat))*111195,(lng-asNumber(item.lng))*111195*Math.cos(lat*Math.PI/180));
-  if(!(distance<=100) || [false,0,'0'].includes(item.isOpen)) return null;
-  const capacity=asNumber(item.capacity), free=asNumber(item.emptyCapacity), stamp=measurementTime(item.updateDate);
-  if(!Number.isSafeInteger(capacity)||capacity<=0||!Number.isSafeInteger(free)||free<0||free>capacity||!(now>=stamp && now-stamp<MAX_AGE)) return null;
-  const occupied=capacity-free;
-  return {id,capacity,free,occupied,percent:Math.round(occupied*100/capacity),updatedAt:new Date(stamp).toISOString()};
-}
 
 export async function onRequestGet({request,waitUntil}) {
   const url=new URL(request.url);
