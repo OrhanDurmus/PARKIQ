@@ -227,8 +227,8 @@ $('submit').onclick=async()=>{
  root.appendChild(availability);
  if(['otopark-test.rotapark.com.tr','staging-ispark-live-pilot.rotapark-staging.pages.dev'].includes(globalThis.location?.hostname)
   &&['2338','1655','1466'].includes(id)){
-  fetch('/api/ispark-live-pilot?id='+id,{signal:AbortSignal.timeout(14500)}).then(r=>r.ok?r.json():null).then(data=>{
-   const o=data?.occupancy, stamp=Date.parse(o?.updatedAt??''), now=Date.now();
+  import('/src/ispark-live-pilot.js').then(m=>m.fetchBrowserOccupancy(id)).then(o=>{
+   const stamp=Date.parse(o?.updatedAt??''), now=Date.now();
    if(!availability.isConnected||o?.id!==id||!(now>=stamp&&now-stamp<900000)
     ||!Number.isSafeInteger(o.capacity)||o.capacity<=0||!Number.isSafeInteger(o.free)||o.free<0||o.free>o.capacity)return;
    const filled=o.capacity-o.free, percent=Math.round(filled*100/o.capacity);

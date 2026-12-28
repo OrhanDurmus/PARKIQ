@@ -45,3 +45,25 @@ test('preview serves a valid source measurement without prices or guesses',async
  assert.equal(res.status,200);
  assert.deepEqual(await res.json(),{occupancy:readMeasurement([row],'2338',now)});
 });
+
+test('browser fetch is direct, omits credentials and referrer, and shows only fresh records',async t=>{
+ const {fetchBrowserOccupancy}=await import('../src/ispark-live-pilot.js');
+ let current=now;
+ t.mock.method(Date,'now',()=>current);
+ const request=t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(url,'https://api.ibb.gov.tr/ispark/ParkDetay?id=2338');
+  assert.equal(init.mode,'cors');
+  assert.equal(init.credentials,'omit');
+  assert.equal(init.referrerPolicy,'no-referrer');
+  assert.equal(init.redirect,'error');
+  return Response.json([row]);
+ });
+ assert.equal(await fetchBrowserOccupancy('999'),null);
+ const [first,second]=await Promise.all([fetchBrowserOccupancy('2338'),fetchBrowserOccupancy('2338')]);
+ assert.equal(first.free,27);
+ assert.deepEqual(second,first);
+ assert.equal(request.mock.calls.length,1);
+ current+=900000;
+ assert.equal(await fetchBrowserOccupancy('2338'),null);
+ assert.equal(request.mock.calls.length,2);
+});
