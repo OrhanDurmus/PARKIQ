@@ -225,6 +225,18 @@ $('submit').onclick=async()=>{
  const availability=document.createElement('p');
  availability.textContent='⚪ Doluluk bilinmiyor';
  root.appendChild(availability);
+ if(['otopark-test.rotapark.com.tr','staging-ispark-live-pilot.rotapark-staging.pages.dev'].includes(globalThis.location?.hostname)
+  &&['2338','1655','1466'].includes(id)){
+  import('/src/ispark-live-pilot.js').then(m=>m.fetchBrowserOccupancy(id)).then(o=>{
+   const stamp=Date.parse(o?.updatedAt??''), now=Date.now();
+   if(!availability.isConnected||o?.id!==id||!(now>=stamp&&now-stamp<900000)
+    ||!Number.isSafeInteger(o.capacity)||o.capacity<=0||!Number.isSafeInteger(o.free)||o.free<0||o.free>o.capacity)return;
+   const filled=o.capacity-o.free, percent=Math.round(filled*100/o.capacity);
+   const time=new Intl.DateTimeFormat('tr-TR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Istanbul'}).format(stamp);
+   availability.textContent='🅿️ '+o.free+' boş · '+filled+' dolu / '+o.capacity+' kapasite (%'+percent+' dolu) · İBB ölçümü: '+time;
+   setTimeout(()=>{if(availability.isConnected)availability.textContent='⚪ Doluluk bilinmiyor';},Math.max(0,stamp+900000-Date.now()));
+  }).catch(()=>{});
+ }
  if(!tariff)return true;
  const box=document.createElement('div');
  box.className='ispark-badge';
