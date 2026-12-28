@@ -24,3 +24,24 @@ test('production host and unknown IDs never contact upstream; pilot reports fail
  assert.match(res.headers.get('Server-Timing'),/upstream_http_503/);
  assert.deepEqual(await res.json(),{occupancy:null});
 });
+
+test('uses Pages-compatible redirect rejection without following a Location',async t=>{
+ const fetch=t.mock.method(globalThis,'fetch',async(url,init)=>{
+  assert.equal(url,'https://api.ibb.gov.tr/ispark/ParkDetay?id=2338');
+  assert.equal(init.redirect,'manual');
+  return new Response(null,{status:302,headers:{Location:'https://example.com/'}});
+ });
+ const res=await onRequestGet({request:new Request('https://otopark-test.rotapark.com.tr/api/ispark-live-pilot?id=2338')});
+ assert.equal(fetch.mock.calls.length,1);
+ assert.equal(res.status,503);
+ assert.match(res.headers.get('Server-Timing'),/upstream_http_302/);
+ assert.deepEqual(await res.json(),{occupancy:null});
+});
+
+test('preview serves a valid source measurement without prices or guesses',async t=>{
+ t.mock.method(Date,'now',()=>now);
+ t.mock.method(globalThis,'fetch',async()=>Response.json([row]));
+ const res=await onRequestGet({request:new Request('https://otopark-test.rotapark.com.tr/api/ispark-live-pilot?id=2338')});
+ assert.equal(res.status,200);
+ assert.deepEqual(await res.json(),{occupancy:readMeasurement([row],'2338',now)});
+});
