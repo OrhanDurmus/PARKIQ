@@ -17,5 +17,5 @@ node scripts/collect-ispark-tariffs.mjs 2338 1104 2468 3479 1455 2918 1447 1655 
 ```
 
 Review skipped facilities and the generated diff before committing, then run
-`node --test tests/ispark-detail.test.mjs`. A failed upstream HTTP request
+`node --test tests/ispark-tariffs.test.mjs`. A failed upstream HTTP request
 or a run with no verified tariffs leaves the previous snapshot intact.

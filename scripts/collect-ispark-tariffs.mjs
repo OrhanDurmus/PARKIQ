@@ -1,6 +1,6 @@
 import {readFile, writeFile, rename} from 'node:fs/promises';
 import {setTimeout as wait} from 'node:timers/promises';
-import {normalizeIsparkDetail} from '../functions/api/ispark-detail.js';
+import {normalizeIsparkTariff} from './lib/ispark-tariff.mjs';
 
 const catalog = JSON.parse(await readFile(new URL('../data/parking-ispark.json', import.meta.url), 'utf8')).points;
 const ids = process.argv.slice(2);
@@ -20,7 +20,7 @@ for (const id of ids) {
   const response = await fetch(source + '?id=' + id, {headers: {Accept: 'application/json'}, signal: AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error(`İBB returned ${response.status} for ${id}; snapshot unchanged`);
   const raw = await response.json();
-  const detail = normalizeIsparkDetail(raw, id, instant.getTime());
+  const detail = normalizeIsparkTariff(raw, id);
   if (!detail || normalizedName(raw[0].parkName) !== normalizedName(point.name) ||
       Math.hypot((point.lat-detail.lat)*111195, (point.lng-detail.lng)*111195*Math.cos(point.lat*Math.PI/180)) > 100 ||
       !detail.tariff.some(r => /^0–1 saat$/i.test(r.label)) || !detail.tariff.some(r => /^tam gün$/i.test(r.label))) {
