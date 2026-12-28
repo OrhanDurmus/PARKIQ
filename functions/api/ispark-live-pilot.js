@@ -34,7 +34,7 @@ export async function onRequestGet({request,waitUntil}) {
   if(!HOSTS.has(url.hostname)) return Response.json({error:'not_found'},{status:404,headers});
   const id=url.searchParams.get('id');
   if(!SITES.has(id)||url.searchParams.getAll('id').length!==1) return Response.json({error:'pilot_facility_not_found'},{status:404,headers});
-  const cache=globalThis.caches?.default, key=new Request(url.origin+url.pathname+'?id='+id+'&pilot=1');
+  const cache=globalThis.caches?.default, key=new Request(url.origin+url.pathname+'?id='+id+'&pilot=2');
   let stored;
   try{stored=await (await cache?.match(key))?.json();}catch{}
   const started=Date.now();
@@ -44,7 +44,7 @@ export async function onRequestGet({request,waitUntil}) {
   }else{
     const signal=AbortSignal.timeout(TIMEOUT);
     try {
-      const response=await fetch(SOURCE+'?id='+id,{headers:{Accept:'application/json'},redirect:'error',signal});
+      const response=await fetch(SOURCE+'?id='+id,{headers:{Accept:'application/json'},redirect:'manual',signal});
       if(!response.ok)code='upstream_http_'+response.status;
       else if(Number(response.headers.get('content-length'))>32_768)code='source_too_large';
       else{result=readMeasurement(await response.json(),id);if(!result)code='no_fresh_measurement';}
