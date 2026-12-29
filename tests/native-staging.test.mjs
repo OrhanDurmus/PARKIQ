@@ -28,7 +28,7 @@ test('preflight only permits explicit methods and safe transport headers',async(
 });
 test('no mutation, arbitrary RPC, encoded path or administrative access on native QA origin',async()=>{
  const f=fixture();
- for(const [path,method] of [['/api/deletion-request','POST'],['/api/account-deletion','POST'],['/api/otp-preflight','POST'],['/api/community-parking','DELETE'],['/api/community-parking','POST'],['/api/preview-rpc?name=rotapark_list_staff','POST'],['/api/preview-rpc?name=rotapark_my_role&name=rotapark_list_staff','POST'],['/api/staff/capability','GET'],['/api/%6dember-access','GET'],['/admin/','GET']])assert.equal((await f.run(path,method)).status,403,path);
+ for(const [path,method] of [['/api/deletion-request','POST'],['/api/account-deletion','POST'],['/api/otp-preflight?extra=1','POST'],['/api/otp-preflight','GET'],['/api/community-parking','DELETE'],['/api/community-parking','POST'],['/api/preview-rpc?name=rotapark_list_staff','POST'],['/api/preview-rpc?name=rotapark_my_role&name=rotapark_list_staff','POST'],['/api/staff/capability','GET'],['/api/%6dember-access','GET'],['/admin/','GET']])assert.equal((await f.run(path,method)).status,403,path);
  assert.equal(f.calls(),0);assert.equal(f.reads(),0);
 });
 test('auth required before member requests and role RPC',async()=>{
@@ -65,4 +65,13 @@ test('persistent closed checkpoint remains closed after two retries',async()=>{
 test('authenticated read does not retry a closed checkpoint',async()=>{
  const f=fixture();f.row.state='closed';f.opts.sleep=async()=>{throw Error('unexpected retry');};
  assert.equal((await f.run('/api/member-access','GET',{Origin:nativeOrigin,Authorization:'Bearer fixture'})).status,503);assert.equal(f.calls(),0);
+});
+
+test('OTP exception is exact, anonymous and proof-gated',async()=>{
+ const f=fixture(),h={Origin:nativeOrigin};
+ for(const headers of [{},{Origin:'https://evil.invalid'},{...h,Authorization:'Bearer fixture'},{...h,Cookie:'fixture=1'}])assert.equal((await f.run('/api/otp-preflight','POST',headers)).status,403);
+ assert.equal((await f.run('/api/otp-preflight','OPTIONS',{...h,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'Content-Type'})).status,204);
+ assert.equal(f.calls(),0);
+ f.row.state='closed';assert.equal((await f.run('/api/otp-preflight','POST',h)).status,503);assert.equal(f.calls(),0);
+ f.row.state='verified';assert.equal((await f.run('/api/otp-preflight','POST',h)).status,200);assert.equal(f.calls(),1);
 });
